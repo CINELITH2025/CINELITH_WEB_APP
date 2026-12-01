@@ -13,6 +13,7 @@ import chatRoutes from "./routes/chat.routes.js";
 import recommendRoutes from "./routes/recommend.routes.js";
 import catalogRoutes from "./routes/catalog.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
+import activitiesRoutes from "./routes/activities.routes.js";
 
 const app = express();
 
@@ -111,6 +112,7 @@ app.use("/api/chats", chatRoutes);
 app.use("/api/recommend", recommendRoutes);
 app.use("/api/catalog", catalogRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/activities", activitiesRoutes);
 
 app.use((err, req, res, next) => {
   console.error("GLOBAL ERROR:", err);

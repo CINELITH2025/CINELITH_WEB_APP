@@ -460,11 +460,6 @@ const useUserStore = create(
           content: commentText
         }).catch(() => null);
         await get().fetchMe();
-      },
-
-      recordActivity: async (kind, won = false) => {
-        const { data } = await api.post("/users/activity", { kind, won });
-        return applyUser(data);
       }
     };
     },

@@ -624,33 +624,9 @@ router.patch("/notifications", protect, async (req, res, next) => {
   }
 });
 
-/**
- * Record quiz / battle activity. Extra kinds can be added later without
- * changing the Cinephile Score formula — they already have reserved weights.
- */
-router.post("/activity", protect, async (req, res, next) => {
-  try {
-    const kind = String(req.body.kind || "").toLowerCase();
-    const won = Boolean(req.body.won);
-    const user = await getUserOr404(req.user.id, res);
-    if (!user) return;
-
-    if (kind === "quiz") {
-      user.quizzesPlayed += 1;
-      if (won) user.quizzesWon += 1;
-    } else if (kind === "battle") {
-      user.battlesPlayed += 1;
-      if (won) user.battlesWon += 1;
-    } else {
-      return res.status(400).json({ message: "kind must be quiz or battle" });
-    }
-
-    await recordActivity(user);
-    const updated = await loadSafeUser(req.user.id);
-    res.json(serializeUser(updated));
-  } catch (err) {
-    next(err);
-  }
+/** Legacy client-trusted quiz/battle writes are disabled. Use /api/activities. */
+router.post("/activity", protect, (_req, res) => {
+  res.status(410).json({ message: "Submit a response to an active activity instead." });
 });
 
 function userFieldsValid(tvdbId, title, type, res) {
