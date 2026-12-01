@@ -3,9 +3,15 @@ import { Trophy } from 'lucide-react';
 const AwardsSection = ({ awards }) => {
   return (
     <section className="my-16 px-4 md:px-6">
-      <h2 className="text-2xl font-black text-white tracking-tight mb-8">Awards & Nominations</h2>
-      
+      <h2 className="text-2xl font-black text-white tracking-tight mb-2">Awards & Nominations</h2>
+      <p className="text-xs text-gray-500 mb-8">Award records provided by TheTVDB. Category, result, and year are shown only when available.</p>
+
       <div className="flex flex-col gap-4">
+        {awards.length === 0 && (
+          <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-gray-400">
+            TheTVDB currently has no award records for this person.
+          </p>
+        )}
         {awards.map((award, index) => (
           <div 
             key={index} 
@@ -20,16 +26,12 @@ const AwardsSection = ({ awards }) => {
                 <h3 className="font-bold text-white text-sm md:text-base mb-1">
                   {award.title}
                 </h3>
-                <p className="text-xs text-gray-400 font-medium">
-                  {award.details}
-                </p>
+                {award.details && <p className="text-xs text-gray-400 font-medium">{award.details}</p>}
               </div>
             </div>
 
             {/* Right Side: Year */}
-            <span className="text-sm font-black text-[#F5BF26] shrink-0 ml-4">
-              {award.year}
-            </span>
+            {award.year && <span className="text-sm font-black text-[#F5BF26] shrink-0 ml-4">{award.year}</span>}
           </div>
         ))}
       </div>

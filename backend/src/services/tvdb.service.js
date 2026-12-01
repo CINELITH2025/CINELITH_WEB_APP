@@ -264,6 +264,14 @@ export const getTvdbPersonDetails = async (personId) => {
       birth: person.birth,
       death: person.death,
       birthPlace: person.birthPlace,
+      awards: (Array.isArray(person.awards) ? person.awards : [])
+        .map((award) => ({
+          id: Number(award.id) || null,
+          title: String(award.name || "").trim(),
+          details: "",
+          year: ""
+        }))
+        .filter((award) => award.title),
       characters: (person.characters || []).map((credit) => ({
         id: Number(credit.seriesId || credit.movieId || credit.series?.id || credit.movie?.id) || null,
         title: credit.seriesName || credit.movieName || credit.series?.name || credit.movie?.name || credit.name || "",

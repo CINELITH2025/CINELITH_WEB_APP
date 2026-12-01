@@ -22,11 +22,6 @@ const ACTOR_DETAILS = {
       { label: "Debut", value: "2008" },
       { label: "Active Years", value: "2008 - Present" }
     ],
-    awards: [
-      { title: "Best Actor - Golden Globe Nominee", details: "For 'Call Me by Your Name'", year: "2018" },
-      { title: "Best Actor - Academy Award Nominee", details: "For 'Call Me by Your Name'", year: "2018" },
-      { title: "Rising Star Award - Palm Springs", details: "Recognizing outstanding young talent", year: "2018" }
-    ]
   },
   2: {
     bio: [
@@ -40,10 +35,6 @@ const ACTOR_DETAILS = {
       { label: "Debut", value: "2009" },
       { label: "Active Years", value: "2009 - Present" }
     ],
-    awards: [
-      { title: "Outstanding Lead Actress - Emmy Awards", details: "For her portrayal in 'Euphoria'", year: "2020, 2022" },
-      { title: "Best Actress - Golden Globe Awards", details: "For Drama Series 'Euphoria'", year: "2023" }
-    ]
   },
   3: {
     bio: [
@@ -57,10 +48,6 @@ const ACTOR_DETAILS = {
       { label: "Debut", value: "2005" },
       { label: "Active Years", value: "2005 - Present" }
     ],
-    awards: [
-      { title: "Best Actor - Golden Globe Awards", details: "For portraying Elvis Presley in 'Elvis'", year: "2023" },
-      { title: "Best Actor - BAFTA Awards", details: "For portraying Elvis Presley in 'Elvis'", year: "2023" }
-    ]
   },
   4: {
     bio: [
@@ -74,11 +61,6 @@ const ACTOR_DETAILS = {
       { label: "Debut", value: "1996" },
       { label: "Active Years", value: "1996 - Present" }
     ],
-    awards: [
-      { title: "Best Actor - Academy Awards", details: "For 'Oppenheimer'", year: "2024" },
-      { title: "Best Actor - Golden Globe Awards", details: "For 'Oppenheimer'", year: "2024" },
-      { title: "Best Actor - BAFTA Awards", details: "For 'Oppenheimer'", year: "2024" }
-    ]
   },
   5: {
     bio: [
@@ -92,10 +74,6 @@ const ACTOR_DETAILS = {
       { label: "Debut", value: "2004" },
       { label: "Active Years", value: "2004 - Present" }
     ],
-    awards: [
-      { title: "Best Actress - Academy Awards", details: "Winner for 'La La Land' & 'Poor Things'", year: "2017, 2024" },
-      { title: "Best Actress - BAFTA Awards", details: "Winner for 'La La Land' & 'Poor Things'", year: "2017, 2024" }
-    ]
   },
   6: {
     bio: [
@@ -109,10 +87,6 @@ const ACTOR_DETAILS = {
       { label: "Debut", value: "1989" },
       { label: "Active Years", value: "1989 - Present" }
     ],
-    awards: [
-      { title: "Best Supporting Actor Nominee - Academy Awards", details: "For 'Spotlight' & 'Poor Things'", year: "2016, 2024" },
-      { title: "Outstanding Lead Actor - Primetime Emmy Awards", details: "For 'I Know This Much Is True'", year: "2020" }
-    ]
   },
   7: {
     bio: [
@@ -126,10 +100,6 @@ const ACTOR_DETAILS = {
       { label: "Debut", value: "1989" },
       { label: "Active Years", value: "1989 - Present" }
     ],
-    awards: [
-      { title: "Best Actor - Academy Awards", details: "Winner for his performance in 'The Revenant'", year: "2016" },
-      { title: "Best Actor - Golden Globe Awards", details: "Winner for 'The Aviator', 'The Wolf of Wall Street', 'The Revenant'", year: "2005, 2014, 2016" }
-    ]
   },
   8: {
     bio: [
@@ -143,10 +113,6 @@ const ACTOR_DETAILS = {
       { label: "Debut", value: "1986" },
       { label: "Active Years", value: "1986 - Present" }
     ],
-    awards: [
-      { title: "Best Supporting Actor - Academy Awards", details: "Winner for his role in 'The Fighter'", year: "2011" },
-      { title: "Best Actor - Golden Globe Awards", details: "Winner for 'Vice' as Dick Cheney", year: "2019" }
-    ]
   }
 };
 
@@ -208,9 +174,9 @@ const ActorProfile = () => {
           ...(currentCatalogPerson?.birthPlace ? [{ label: "Birthplace", value: currentCatalogPerson.birthPlace }] : []),
           ...(passedActor?.role ? [{ label: "Role", value: passedActor.role }] : [])
         ],
-        stats: { movies: currentCatalogPerson?.characters?.length || 0, awards: 0 },
+        stats: { movies: currentCatalogPerson?.characters?.length || 0, awards: currentCatalogPerson?.awards?.length || 0 },
         filmography: (currentCatalogPerson?.characters || []).map((credit) => ({ ...credit, genre: "" })),
-        awards: []
+        awards: currentCatalogPerson?.awards || []
       };
     }
 
@@ -219,11 +185,14 @@ const ActorProfile = () => {
       .map((movie) => ({ id: movie.tvdbId || null, title: movie.title, year: movie.year, genre: movie.genre || "", image: movie.image }));
     return {
       ...catalogEntry,
-      stats: { movies: currentCatalogPerson?.characters?.length || filmography.length, awards: details?.awards?.length || 0 },
+      stats: {
+        movies: currentCatalogPerson?.characters?.length || filmography.length,
+        awards: currentCatalogPerson?.awards?.length || 0
+      },
       bio: currentCatalogPerson?.biography ? [currentCatalogPerson.biography] : details?.bio || ["No biography details available."],
       facts: details?.facts || [],
       filmography: currentCatalogPerson?.characters?.length ? currentCatalogPerson.characters : filmography,
-      awards: details?.awards || []
+      awards: currentCatalogPerson?.awards || []
     };
   })();
 
