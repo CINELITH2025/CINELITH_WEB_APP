@@ -15,8 +15,7 @@ router.get("/", protect, async (req, res, next) => {
           _id: { $ne: excludeId },
           $or: [
             { name: { $regex: q, $options: "i" } },
-            { username: { $regex: q, $options: "i" } },
-            { email: { $regex: q, $options: "i" } }
+            { username: { $regex: q, $options: "i" } }
           ]
         }
       : { _id: { $ne: excludeId } };
