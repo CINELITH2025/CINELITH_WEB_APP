@@ -7,7 +7,8 @@ export const normalizeMovies = (movies = []) =>
     .map((movie) => ({
       tvdbId: Number(movie.tvdbId) || 0,
       title: String(movie.title).trim(),
-      type: normalizeType(movie.type)
+      type: normalizeType(movie.type),
+      image: String(movie.image || movie.poster || "")
     }));
 
 export const normalizeActors = (actors = []) =>

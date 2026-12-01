@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import MoviePoster from "../components/ui/MoviePoster";
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import { Button } from '@/components/ui/button';
@@ -49,7 +50,7 @@ const Profile = () => {
   const deleteCustomList = useUserStore((state) => state.deleteCustomList);
   const addMovieToCustomList = useUserStore((state) => state.addMovieToCustomList);
   const removeMovieFromCustomList = useUserStore((state) => state.removeMovieFromCustomList);
-  const searchRecommendMovies = useUserStore((state) => state.searchRecommendMovies);
+  const searchCatalogTitles = useUserStore((state) => state.searchCatalogTitles);
 
 
   const [activeTab, setActiveTab] = useState(searchParams.get("tab") === "Wishlist" ? "Wishlist" : "Liked Movies");
@@ -67,6 +68,8 @@ const Profile = () => {
 
   // Custom List creation state
   const [newListName, setNewListName] = useState("");
+  const [listError, setListError] = useState("");
+  const [isCreatingList, setIsCreatingList] = useState(false);
   const [addingMovieToListId, setAddingMovieToListId] = useState(null);
   const [movieSearchQuery, setMovieSearchQuery] = useState("");
   const [listMovieOptions, setListMovieOptions] = useState([]);
@@ -85,7 +88,7 @@ const Profile = () => {
 
     let cancelled = false;
     const timer = setTimeout(() => {
-      searchRecommendMovies(movieSearchQuery.trim())
+      searchCatalogTitles(movieSearchQuery.trim())
         .then((movies) => {
           if (!cancelled) setListMovieOptions(movies);
         })
@@ -98,7 +101,7 @@ const Profile = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [addingMovieToListId, movieSearchQuery, searchRecommendMovies]);
+  }, [addingMovieToListId, movieSearchQuery, searchCatalogTitles]);
 
   if (!isAuthenticated || !user) {
     return null;
@@ -158,10 +161,16 @@ const Profile = () => {
   const handleCreateList = async (e) => {
     e.preventDefault();
     if (!newListName.trim()) return;
+    setListError("");
+    setIsCreatingList(true);
     try {
       await createCustomList(newListName.trim());
       setNewListName("");
-    } catch (error) { console.error("Could not create list", error); }
+    } catch (error) {
+      setListError(apiErrorMessage(error, "Could not create this list."));
+    } finally {
+      setIsCreatingList(false);
+    }
   };
 
   return (
@@ -273,7 +282,7 @@ const Profile = () => {
                       className="flex flex-col group"
                     >
                       <div className="aspect-[2/3] rounded-xl overflow-hidden border border-white/10 bg-white/5 cursor-pointer shadow-xl hover:border-[#F5BF26]/40 transition-all duration-300 relative">
-                        <img src={item.image} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                        <MoviePoster src={item.image || item.poster} alt={item.title} id={item.id} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                         <div className="absolute top-2.5 right-2.5 bg-black/60 p-1.5 rounded-full border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity">
                           <Heart className="w-4 h-4 text-red-500 fill-current" />
                         </div>
@@ -300,7 +309,7 @@ const Profile = () => {
                       className="flex flex-col group"
                     >
                       <div className="aspect-[2/3] rounded-xl overflow-hidden border border-white/10 bg-white/5 cursor-pointer shadow-xl hover:border-[#F5BF26]/40 transition-all duration-300 relative">
-                        <img src={item.image} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                        <MoviePoster src={item.image || item.poster} alt={item.title} id={item.id} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                         <div className="absolute top-2.5 right-2.5 bg-black/60 p-1.5 rounded-full border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity">
                           <Bookmark className="w-4 h-4 text-[#F5BF26] fill-current" />
                         </div>
@@ -385,7 +394,7 @@ const Profile = () => {
                 </div>
 
                 {/* Create Custom List Form */}
-                <form onSubmit={handleCreateList} className="flex gap-2 w-full md:w-auto">
+                <form onSubmit={handleCreateList} className="flex flex-col gap-2 w-full md:w-auto">
                   <input
                     type="text"
                     value={newListName}
@@ -395,10 +404,12 @@ const Profile = () => {
                   />
                   <button
                     type="submit"
-                    className="bg-[#F5BF26] hover:bg-[#F5BF26] text-black px-4 py-2.5 rounded-xl text-xs font-black cursor-pointer transition-all shadow-md shrink-0"
+                    disabled={!newListName.trim() || isCreatingList}
+                    className="bg-[#F5BF26] hover:bg-[#e4ad18] disabled:opacity-50 disabled:cursor-not-allowed text-black px-4 py-2.5 rounded-xl text-xs font-black cursor-pointer transition-all shadow-md shrink-0"
                   >
-                    Create List
+                    {isCreatingList ? "Creating…" : "Create List"}
                   </button>
+                  {listError && <p role="alert" className="text-xs text-red-400">{listError}</p>}
                 </form>
               </div>
 
@@ -427,11 +438,11 @@ const Profile = () => {
                           {list.movies.map((movie) => (
                             <div key={movie.id} className="relative aspect-[2/3] rounded-xl overflow-hidden bg-white/5 border border-white/5 group shadow-lg">
                               <Link to={movie.id ? `/${['series', 'tv'].includes(movie.type) ? 'series' : 'movie'}/${movie.id}` : '/explore'} className="block w-full h-full">
-                                <img src={movie.image} alt={movie.title} className="w-full h-full object-cover" />
+                                <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="w-full h-full object-cover" />
                               </Link>
                               <div className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2 pointer-events-none">
                                 <button
-                                  onClick={() => removeMovieFromCustomList(list.id, movie.id).catch((error) => console.error("Could not remove title", error))}
+                                  onClick={() => removeMovieFromCustomList(list.id, movie.id, movie.type).catch((error) => console.error("Could not remove title", error))}
                                   className="p-1.5 rounded-full bg-red-500 text-white cursor-pointer hover:scale-115 transition-transform pointer-events-auto"
                                   title="Remove from list"
                                 >
@@ -473,7 +484,7 @@ const Profile = () => {
                                   className="flex items-center gap-2.5 text-left px-2.5 py-2 rounded-lg hover:bg-[#F5BF26] hover:text-black text-xs font-bold text-gray-300 transition-colors cursor-pointer group"
                                 >
                                   <div className="w-6 h-9 rounded bg-white/5 overflow-hidden shrink-0 border border-white/10">
-                                    <img src={m.image} alt={m.title} className="w-full h-full object-cover" />
+                                    <MoviePoster src={m.image || m.poster} alt={m.title} id={m.id} className="w-full h-full object-cover" />
                                   </div>
                                   <div className="flex flex-col min-w-0">
                                     <span className="truncate text-white group-hover:text-black font-extrabold">{m.title}</span>

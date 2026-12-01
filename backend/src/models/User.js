@@ -4,7 +4,8 @@ const movieSchema = new mongoose.Schema(
   {
     tvdbId: { type: Number, required: true },
     title: { type: String, required: true },
-    type: { type: String, enum: ["movie", "series"], required: true }
+    type: { type: String, enum: ["movie", "series"], required: true },
+    image: { type: String, default: "" }
   },
   { _id: false }
 );
@@ -22,6 +23,7 @@ const ratingSchema = new mongoose.Schema(
     tvdbId: Number,
     title: String,
     type: String,
+    image: { type: String, default: "" },
     rating: Number
   },
   { _id: false }
@@ -32,6 +34,7 @@ const reviewSchema = new mongoose.Schema(
     tvdbId: Number,
     title: String,
     type: String,
+    image: { type: String, default: "" },
     content: String,
     rating: Number,
     createdAt: { type: Date, default: Date.now }
@@ -44,6 +47,7 @@ const recentlyViewedSchema = new mongoose.Schema(
     tvdbId: Number,
     title: String,
     type: String,
+    image: { type: String, default: "" },
     viewedAt: { type: Date, default: Date.now }
   },
   { _id: false }

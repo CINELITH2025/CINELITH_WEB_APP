@@ -435,14 +435,14 @@ router.post("/follow/:id", protect, async (req, res, next) => {
  */
 router.post("/like", protect, async (req, res, next) => {
   try {
-    const { tvdbId, title, type, toggle } = req.body;
+    const { tvdbId, title, type, image = "", toggle } = req.body;
 
     if (!tvdbId || !title || !type) {
       return res.status(400).json({ message: "tvdbId, title, type required" });
     }
 
     const user = await User.findById(req.user.id);
-    const sameMovie = (item) => Number(item.tvdbId) === Number(tvdbId);
+    const sameMovie = (item) => Number(item.tvdbId) === Number(tvdbId) && item.type === type;
     const alreadyLiked = user.favoriteMovies.some(sameMovie);
 
     if (toggle && alreadyLiked) {
@@ -457,7 +457,7 @@ router.post("/like", protect, async (req, res, next) => {
     }
 
     if (!alreadyLiked) {
-      user.favoriteMovies.push({ tvdbId, title, type });
+      user.favoriteMovies.push({ tvdbId, title, type, image });
     }
 
     await recordUserRating({
@@ -480,12 +480,12 @@ router.post("/like", protect, async (req, res, next) => {
  */
 router.post("/watchlist", protect, async (req, res, next) => {
   try {
-    const { tvdbId, title, type, toggle } = req.body;
+    const { tvdbId, title, type, image = "", toggle } = req.body;
 
     if (!userFieldsValid(tvdbId, title, type, res)) return;
 
     const user = await User.findById(req.user.id);
-    const sameMovie = (item) => Number(item.tvdbId) === Number(tvdbId);
+    const sameMovie = (item) => Number(item.tvdbId) === Number(tvdbId) && item.type === type;
     const alreadyInWatchlist = user.watchlist.some(sameMovie);
 
     if (toggle && alreadyInWatchlist) {
@@ -495,7 +495,7 @@ router.post("/watchlist", protect, async (req, res, next) => {
     }
 
     if (!alreadyInWatchlist) {
-      user.watchlist.push({ tvdbId, title, type });
+      user.watchlist.push({ tvdbId, title, type, image });
     }
 
     await recordActivity(user);
@@ -510,7 +510,7 @@ router.post("/watchlist", protect, async (req, res, next) => {
  */
 router.post("/rate", protect, async (req, res, next) => {
   try {
-    const { tvdbId, title, type, rating } = req.body;
+    const { tvdbId, title, type, image = "", rating } = req.body;
 
     if (rating < 0 || rating > 10) {
       return res.status(400).json({ message: "Rating must be 0–10" });
@@ -519,7 +519,7 @@ router.post("/rate", protect, async (req, res, next) => {
     const user = await User.findById(req.user.id);
 
     user.ratings = user.ratings.filter((r) => r.tvdbId !== tvdbId);
-    user.ratings.push({ tvdbId, title, type, rating });
+    user.ratings.push({ tvdbId, title, type, image, rating });
 
     await recordUserRating({
       userId: user._id,
@@ -540,7 +540,7 @@ router.post("/rate", protect, async (req, res, next) => {
  */
 router.post("/review", protect, async (req, res, next) => {
   try {
-    const { tvdbId, title, type, content, rating } = req.body;
+    const { tvdbId, title, type, image = "", content, rating } = req.body;
 
     if (!tvdbId || !title || !type || !content) {
       return res.status(400).json({ message: "tvdbId, title, type, content required" });
@@ -549,7 +549,7 @@ router.post("/review", protect, async (req, res, next) => {
     const user = await User.findById(req.user.id);
 
     user.reviews = user.reviews.filter((r) => r.tvdbId !== tvdbId);
-    user.reviews.push({ tvdbId, title, type, content, rating });
+    user.reviews.push({ tvdbId, title, type, image, content, rating });
 
     if (rating != null) {
       await recordUserRating({
@@ -572,12 +572,12 @@ router.post("/review", protect, async (req, res, next) => {
  */
 router.post("/recently-viewed", protect, async (req, res, next) => {
   try {
-    const { tvdbId, title, type, toggle } = req.body;
+    const { tvdbId, title, type, image = "", toggle } = req.body;
 
     if (!userFieldsValid(tvdbId, title, type, res)) return;
 
     const user = await User.findById(req.user.id);
-    const sameMovie = (item) => Number(item.tvdbId) === Number(tvdbId);
+    const sameMovie = (item) => Number(item.tvdbId) === Number(tvdbId) && item.type === type;
     const alreadyWatched = user.recentlyViewed.some(sameMovie);
 
     if (toggle && alreadyWatched) {
@@ -592,7 +592,7 @@ router.post("/recently-viewed", protect, async (req, res, next) => {
       return res.json({ message: "Already watched", title, watched: true });
     }
 
-    user.recentlyViewed.unshift({ tvdbId, title, type, viewedAt: new Date() });
+    user.recentlyViewed.unshift({ tvdbId, title, type, image, viewedAt: new Date() });
     user.recentlyViewed = user.recentlyViewed.slice(0, 50);
     user.moviesWatched = (user.moviesWatched || 0) + 1;
 
@@ -619,7 +619,7 @@ router.post("/collections", protect, async (req, res, next) => {
     user.collections.push({
       name,
       description: description || "",
-      movies: movies || []
+      movies: (movies || []).map((movie) => ({ ...movie, image: movie.image || movie.poster || "" }))
     });
 
     await user.save();
@@ -640,7 +640,7 @@ router.patch("/collections/:collectionId", protect, async (req, res, next) => {
     if (!collection) return res.status(404).json({ message: "Collection not found" });
     if (req.body.name !== undefined) collection.name = String(req.body.name).trim();
     if (req.body.description !== undefined) collection.description = String(req.body.description);
-    if (req.body.movies !== undefined) collection.movies = req.body.movies;
+    if (req.body.movies !== undefined) collection.movies = req.body.movies.map((movie) => ({ ...movie, image: movie.image || movie.poster || "" }));
     await user.save();
     res.json(serializeUser(user));
   } catch (err) { next(err); }

@@ -112,8 +112,9 @@ const Onboarding = () => {
       if (!query) {
         Promise.all(ACTOR_CATALOG.map(async (actor) => {
           const matches = await searchCatalogPeople(actor.name).catch(() => []);
-          const exactMatch = matches.find((person) => person.name.toLowerCase() === actor.name.toLowerCase());
-          return { ...actor, image: exactMatch?.image || "" };
+          const normalized = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+          const exactMatch = matches.find((person) => normalized(person.name) === normalized(actor.name)) || matches.find((person) => normalized(person.name).includes(normalized(actor.name)) || normalized(actor.name).includes(normalized(person.name)));
+          return { ...actor, image: exactMatch?.image || actor.image || "" };
         })).then((actors) => {
           if (!cancelled) setCatalogActors(actors);
         });
@@ -403,7 +404,7 @@ const Onboarding = () => {
                 const isSelected = favoriteActors.includes(actor.name);
                 return (
                   <div
-                    key={actor.id}
+                    key={`${actor.id}-${actor.image || "no-image"}`}
                     onClick={() => toggleFavoriteActor(actor.name)}
                     className={`flex flex-col items-center p-4 rounded-2xl cursor-pointer bg-white/[0.01] border transition-all duration-300 ${
                       isSelected

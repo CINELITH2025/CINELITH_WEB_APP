@@ -4,7 +4,8 @@ export const toBackendMovieType = (type) =>
 export const toBackendMovie = (movie) => ({
   tvdbId: Number(movie.tvdbId) || 0,
   title: movie.title || movie.name,
-  type: toBackendMovieType(movie.type)
+  type: toBackendMovieType(movie.type),
+  image: movie.image || movie.poster || ""
 });
 
 export const toBackendActor = (actor) => {
@@ -26,7 +27,8 @@ export const mapMovie = (movie = {}) => {
     year: movie.year || "",
     genre: movie.genre || (movie.genres || []).join(", "),
     rating: movie.rating,
-    image: movie.image || movie.poster || "/images/poster_1.png",
+    image: movie.image || movie.poster || "",
+    poster: movie.poster || movie.image || "",
     director: movie.director,
     cast: movie.cast
   };

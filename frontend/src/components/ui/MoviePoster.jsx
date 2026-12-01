@@ -2,49 +2,18 @@ import { useState } from 'react';
 import { Clapperboard } from 'lucide-react';
 import { getOptimizedImageUrl } from '../../lib/image';
 
-// Fast local poster fallbacks for top curated titles
-const LOCAL_POSTERS = {
-  1: "/images/poster_4.jpg",
-  2: "/images/poster_5.jpg",
-  3: "/images/poster_7.jpg",
-  4: "/images/poster_12.jpg",
-  5: "/images/poster_10.jpg",
-  6: "/images/poster_13.jpg",
-  7: "/images/poster_8.jpg",
-  8: "/images/poster_18.jpg",
-  9: "/images/poster_19.jpg",
-  10: "/images/poster_15.jpg",
-  11: "/images/poster_16.jpg",
-  12: "/images/poster_3.jpg",
-  13: "/images/poster_14.jpg",
-  14: "/images/poster_2.jpg",
-  15: "/images/poster_1.jpg",
-  16: "/images/poster_11.jpg",
-  17: "/images/poster_9.jpg",
-  18: "/images/poster_6.jpg",
-  19: "/images/poster_17.jpg",
-  20: "/images/poster_20.jpg",
-  21: "/images/poster_21.jpg",
-  22: "/images/poster_22.jpg",
-  23: "/images/poster_23.jpg",
-  24: "/images/poster_24.jpg",
-  25: "/images/poster_25.jpg"
-};
-
 const MoviePoster = ({
   src,
   alt = "Movie Poster",
   className = "w-full h-full object-cover",
   size = "w185",
-  id = null,
   priority = false
 }) => {
-  const fallbackSrc = (id && LOCAL_POSTERS[id]) || "/images/poster_1.jpg";
-  const candidateUrl = src ? getOptimizedImageUrl(src, size) : ((id && LOCAL_POSTERS[id]) || "/images/poster_1.jpg");
+  const candidateUrl = src ? getOptimizedImageUrl(src, size) : null;
   const [failedUrls, setFailedUrls] = useState([]);
   const [loadedSrc, setLoadedSrc] = useState(null);
-  const currentSrc = failedUrls.includes(candidateUrl) ? fallbackSrc : candidateUrl;
-  const hasError = failedUrls.includes(currentSrc);
+  const currentSrc = candidateUrl && failedUrls.includes(candidateUrl) ? null : candidateUrl;
+  const hasError = !currentSrc;
   const loaded = loadedSrc === currentSrc;
 
   const handleError = () => {
