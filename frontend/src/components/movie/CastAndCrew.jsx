@@ -60,8 +60,8 @@ const CastAndCrew = ({ cast }) => {
               key={member.id || idx}
               member={member}
               idx={idx}
-              onNavigate={(targetMember, i) =>
-                navigate(`/actor/${targetMember.id || i + 1}?${new URLSearchParams({ name: targetMember.name || '' })}`, {
+              onNavigate={(targetMember) =>
+                navigate(`/actor/${targetMember.id}?${new URLSearchParams({ name: targetMember.name || '' })}`, {
                   state: { actor: targetMember }
                 })
               }

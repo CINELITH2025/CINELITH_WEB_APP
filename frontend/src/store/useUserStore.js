@@ -35,13 +35,13 @@ export const MOVIE_CATALOG = [
 
 export const ACTOR_CATALOG = [
   { id: 1, name: "Timothée Chalamet", image: "/images/chalamet.jpg", facts: { nationality: "American/French", debut: "2008" } },
-  { id: 2, name: "Zendaya", image: "/images/poster_4.jpg", facts: { nationality: "American", debut: "2009" } },
-  { id: 3, name: "Austin Butler", image: "/images/poster_4.jpg", facts: { nationality: "American", debut: "2005" } },
-  { id: 4, name: "Cillian Murphy", image: "/images/oppenheimer.jpg", facts: { nationality: "Irish", debut: "1996" } },
-  { id: 5, name: "Emma Stone", image: "/images/lalaland.jpg", facts: { nationality: "American", debut: "2004" } },
-  { id: 6, name: "Mark Ruffalo", image: "/images/actor_1.png", facts: { nationality: "American", debut: "1989" } },
-  { id: 7, name: "Leonardo DiCaprio", image: "/images/inception.jpg", facts: { nationality: "American", debut: "1989" } },
-  { id: 8, name: "Christian Bale", image: "/images/poster_3.jpg", facts: { nationality: "British", debut: "1986" } }
+  { id: 2, name: "Zendaya", image: "", facts: { nationality: "American", debut: "2009" } },
+  { id: 3, name: "Austin Butler", image: "", facts: { nationality: "American", debut: "2005" } },
+  { id: 4, name: "Cillian Murphy", image: "", facts: { nationality: "Irish", debut: "1996" } },
+  { id: 5, name: "Emma Stone", image: "", facts: { nationality: "American", debut: "2004" } },
+  { id: 6, name: "Mark Ruffalo", image: "", facts: { nationality: "American", debut: "1989" } },
+  { id: 7, name: "Leonardo DiCaprio", image: "", facts: { nationality: "American", debut: "1989" } },
+  { id: 8, name: "Christian Bale", image: "", facts: { nationality: "British", debut: "1986" } }
 ];
 
 export const GENRE_CATALOG = [
@@ -202,6 +202,16 @@ const useUserStore = create(
         return data.movies || [];
       },
 
+      searchCatalogTitles: async (query = "") => {
+        const { data } = await api.get("/catalog/movies", { params: { q: query, limit: 24 } });
+        return data.movies || [];
+      },
+
+      searchUniversal: async (query = "") => {
+        const { data } = await api.get("/catalog/search", { params: { q: query } });
+        return data;
+      },
+
       fetchCatalog: async (params = {}) => {
         try {
           const { data } = await api.get("/catalog/movies", { params });
@@ -239,6 +249,11 @@ const useUserStore = create(
         return data.people || [];
       },
 
+      fetchCatalogPerson: async (id) => {
+        const { data } = await api.get(`/catalog/people/${id}`);
+        return data;
+      },
+
       fetchHomeCatalog: async () => {
         try {
           const { data } = await api.get("/catalog/home");
@@ -250,8 +265,8 @@ const useUserStore = create(
         };
       },
 
-      fetchCatalogMovie: async (id) => {
-        const { data } = await api.get(`/catalog/movies/${id}`);
+      fetchCatalogMovie: async (id, source = "") => {
+        const { data } = await api.get(`/catalog/movies/${id}`, { params: source ? { source } : {} });
         return data;
       },
 
@@ -412,18 +427,19 @@ const useUserStore = create(
 
       addMovieToCustomList: async (listId, movie) => {
         const list = (get().user?.customLists || []).find((item) => String(item.id) === String(listId));
-        if (!list || list.movies.some((item) => String(item.id) === String(movie.id))) return;
+        if (!list || list.movies.some((item) => String(item.id) === String(movie.id) && item.type === (movie.type === "series" ? "tv" : movie.type || "movie"))) return;
         await api.patch(`/users/collections/${listId}`, {
           movies: [...list.movies, toBackendMovie(movie)]
         });
         await get().fetchMe();
       },
 
-      removeMovieFromCustomList: async (listId, movieId) => {
+      removeMovieFromCustomList: async (listId, movieId, movieType = "movie") => {
         const list = (get().user?.customLists || []).find((item) => String(item.id) === String(listId));
         if (!list) return;
+        const targetType = movieType === "series" || movieType === "tv" ? "tv" : "movie";
         await api.patch(`/users/collections/${listId}`, {
-          movies: list.movies.filter((movie) => String(movie.id) !== String(movieId)).map(toBackendMovie)
+          movies: list.movies.filter((movie) => !(String(movie.id) === String(movieId) && (movie.type === "series" || movie.type === "tv" ? "tv" : "movie") === targetType)).map(toBackendMovie)
         });
         await get().fetchMe();
       },

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import MovieHero from '../components/movie/MovieHero';
@@ -11,6 +11,8 @@ import useUserStore from '../store/useUserStore';
 const MovieDetails = () => {
   const { id } = useParams();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const source = searchParams.get("source") || "";
   const isSeries = location.pathname.startsWith('/series/');
   const fetchCatalogMovie = useUserStore((state) => state.fetchCatalogMovie);
   const fetchCatalogSeries = useUserStore((state) => state.fetchCatalogSeries);
@@ -28,7 +30,7 @@ const MovieDetails = () => {
     let cancelled = false;
 
     // Fetch verified title details from live catalog API
-    (isSeries ? fetchCatalogSeries(id) : fetchCatalogMovie(id))
+    (isSeries ? fetchCatalogSeries(id) : fetchCatalogMovie(id, source))
       .then((data) => {
         if (!cancelled && data) {
           setMovie(data);
@@ -55,7 +57,7 @@ const MovieDetails = () => {
         if (!cancelled) setComments([]);
       });
     return () => { cancelled = true; };
-  }, [id, isSeries, fetchCatalogMovie, fetchCatalogSeries, fetchMovieComments]);
+  }, [id, isSeries, source, fetchCatalogMovie, fetchCatalogSeries, fetchMovieComments]);
 
   const invalidId = !id || id === "undefined" || id === "null";
   const visibleMovie = loadedId === id ? movie : null;

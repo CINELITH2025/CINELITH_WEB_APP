@@ -13,6 +13,9 @@ import {
   getTvdbHomeCatalog,
   getTvdbMovieDetails,
   getTvdbSeriesDetails,
+  getTvdbPersonDetails,
+  toClientTvdbMovie,
+  tvdbSearch,
   listTvdbMovies,
   tvdbSearchPeople,
   tvdbCatalogFilters
@@ -47,6 +50,38 @@ router.get("/filters", async (_req, res) => {
     res.json(await tvdbCatalogFilters());
   } catch (err) {
     res.status(503).json({ message: err.message || "TVDB catalog unavailable" });
+  }
+});
+
+router.get("/search", async (req, res) => {
+  const query = String(req.query.q || "").trim();
+  if (!query) return res.json({ titles: [], people: [] });
+  const normalize = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  const matchesQuery = (value) => {
+    const nameTerms = normalize(value).split(/\s+/).filter(Boolean);
+    return terms.length > 0 && terms.every((term) => nameTerms.includes(term));
+  };
+  try {
+    const [hits, people] = await Promise.all([tvdbSearch(query), tvdbSearchPeople(query)]);
+    const titles = hits.filter((hit) => ["movie", "series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) && matchesQuery(hit.name || hit.title))
+      .map((hit) => ({
+        ...toClientTvdbMovie(hit, { type: ["series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) ? "series" : "movie" }),
+        type: ["series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) ? "series" : "movie"
+      }));
+    res.json({ titles, people: people.filter((person) => matchesQuery(person.name)) });
+  } catch (err) {
+    res.status(503).json({ message: err.message || "Catalog search unavailable" });
+  }
+});
+
+router.get("/people/:id", async (req, res) => {
+  try {
+    const person = await getTvdbPersonDetails(req.params.id);
+    if (!person) return res.status(404).json({ message: "Person not found" });
+    res.json(person);
+  } catch (err) {
+    res.status(503).json({ message: err.message || "TVDB person unavailable" });
   }
 });
 
@@ -85,6 +120,8 @@ router.get("/movies", async (req, res) => {
     const movies = await withKnnScores(result.movies);
     if (req.query.sort === "rating") {
       movies.sort((a, b) => (b.clScore || 0) - (a.clScore || 0));
+    } else if (req.query.sort === "year") {
+      movies.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
     }
     res.json({ ...result, movies });
   } catch (err) {
@@ -107,9 +144,9 @@ router.get("/series/:id", async (req, res) => {
 router.get("/movies/:id", async (req, res) => {
   try {
     const byTvdb = findCatalogMovie({ tvdbId: req.params.id });
-    const byMl = findCatalogMovie({ movieId: req.params.id });
+    const byMl = req.query.source === "tvdb" ? null : findCatalogMovie({ movieId: req.params.id });
     const local = byTvdb || byMl;
-    const tvdbId = byTvdb ? req.params.id : local?.tvdbId || req.params.id;
+    const tvdbId = req.query.source === "tvdb" || byTvdb ? req.params.id : local?.tvdbId || req.params.id;
     const movie = await getTvdbMovieDetails(tvdbId);
     if (!movie) return res.status(404).json({ message: "Movie not found" });
     const knnMovieId = knnIdForTvdb(movie.tvdbId) || local?.movieId;

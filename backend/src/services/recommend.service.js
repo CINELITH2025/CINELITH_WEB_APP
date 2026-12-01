@@ -100,8 +100,8 @@ export const relatedForTvdb = (tvdbId) => {
         ...client,
         id: neighbor.tvdbId || neighbor.movieId,
         tvdbId: neighbor.tvdbId || null,
-        image: tvdbArtwork(neighbor.poster) || client.image,
-        poster: tvdbArtwork(neighbor.poster) || client.poster
+        image: resolvePosterUrl(neighbor.poster) || client.image,
+        poster: resolvePosterUrl(neighbor.poster) || client.poster
       };
     })
     .filter(Boolean);
@@ -111,22 +111,32 @@ export const relatedForTvdb = (tvdbId) => {
 export const hydrateLibraryMovie = (item = {}) => {
   if (!item || typeof item !== "object") return item;
   try {
-    const title = item.title || item.name;
     const requestedId = item.tvdbId ?? item.movieId ?? item.id;
-    let found = findCatalogMovie({ movieId: requestedId });
-    if (title && found && String(found.title).toLowerCase() !== String(title).toLowerCase()) {
-      found = findCatalogMovie({ title }) || found;
+    if (item.type === "series" || item.type === "tv") {
+      return { ...item, id: requestedId, tvdbId: requestedId, image: item.image || item.poster || "", poster: item.poster || item.image || "" };
     }
-    if (!found && title) found = findCatalogMovie({ title });
-    if (!found) return item;
+
+    const title = String(item.title || item.name || "").trim();
+    const normalizeTitle = (value) => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    let found = item.tvdbId ? findCatalogMovie({ tvdbId: item.tvdbId }) : null;
+    if (found && title && normalizeTitle(found.title) !== normalizeTitle(title)) found = null;
+    if (!found && title) {
+      const titleMatch = findCatalogMovie({ title });
+      if (titleMatch && normalizeTitle(titleMatch.title) === normalizeTitle(title)) found = titleMatch;
+    }
+    if (!found && !item.tvdbId) {
+      const legacyIdMatch = findCatalogMovie({ movieId: requestedId });
+      if (legacyIdMatch && (!title || normalizeTitle(legacyIdMatch.title) === normalizeTitle(title))) found = legacyIdMatch;
+    }
+    if (!found) return { ...item, id: requestedId, image: item.image || item.poster || "", poster: item.poster || item.image || "" };
     return {
       ...item,
       tvdbId: found.tvdbId || found.movieId,
       movieId: found.movieId,
       id: found.tvdbId || found.movieId,
       title: found.title || title,
-      image: tvdbArtwork(found.poster) || item.image,
-      poster: tvdbArtwork(found.poster) || item.poster,
+      image: resolvePosterUrl(found.poster) || item.image || "",
+      poster: resolvePosterUrl(found.poster) || item.poster || item.image || "",
       year: found.year || item.year,
       genres: found.genres || item.genres
     };

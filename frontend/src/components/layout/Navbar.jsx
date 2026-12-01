@@ -38,10 +38,10 @@ const Navbar = () => {
             <Search className="absolute left-3 w-4 h-4 text-gray-500 group-focus-within:text-[#F5BF26] transition-colors" />
             <input
               type="text"
-              placeholder="Search films..."
+              placeholder="Search movies, shows, people..."
               onKeyDown={(e) => {
                 if (e.key === "Enter" && e.currentTarget.value.trim()) {
-                  navigate(`/explore?q=${encodeURIComponent(e.currentTarget.value.trim())}`);
+                  navigate(`/search?q=${encodeURIComponent(e.currentTarget.value.trim())}`);
                 }
               }}
               className="pl-9 pr-4 py-2 w-48 lg:w-64 rounded-lg bg-white/5 border border-white/10 focus:outline-none focus:border-[#F5BF26]/40 focus:bg-white/10 transition-all text-sm placeholder:text-gray-600 text-white"

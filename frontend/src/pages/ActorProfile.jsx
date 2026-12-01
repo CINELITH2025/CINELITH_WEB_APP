@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useLocation, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
@@ -161,7 +161,9 @@ const ActorProfile = () => {
     || ACTOR_CATALOG.find((entry) => entry.id === actorId)?.name
     || '';
   const searchCatalogPeople = useUserStore((state) => state.searchCatalogPeople);
+  const fetchCatalogPerson = useUserStore((state) => state.fetchCatalogPerson);
   const [catalogImage, setCatalogImage] = useState("");
+  const [catalogPerson, setCatalogPerson] = useState(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -169,61 +171,61 @@ const ActorProfile = () => {
 
   useEffect(() => {
     let cancelled = false;
+    fetchCatalogPerson(id).then((person) => {
+      if (!cancelled) {
+        setCatalogPerson(person);
+        if (person.image) setCatalogImage(person.image);
+      }
+    }).catch(() => {});
     searchCatalogPeople(actorName)
       .then((people) => {
-        const expectedName = actorName.trim().toLowerCase();
-        const exactMatch = people.find((person) => person.name?.trim().toLowerCase() === expectedName);
-        if (!cancelled) setCatalogImage(exactMatch?.image || "");
+        const normalizeName = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const expectedName = normalizeName(actorName);
+        const exactMatch = people.find((person) => normalizeName(person.name) === expectedName)
+          || people.find((person) => normalizeName(person.name).includes(expectedName) || expectedName.includes(normalizeName(person.name)));
+        if (!cancelled && exactMatch?.image) setCatalogImage(exactMatch.image);
       })
       .catch(() => {
-        if (!cancelled) setCatalogImage("");
+        if (!cancelled) setCatalogImage((current) => current || passedActor?.image || "");
       });
     return () => { cancelled = true; };
-  }, [actorName, searchCatalogPeople]);
+  }, [id, actorName, searchCatalogPeople, fetchCatalogPerson, passedActor?.image]);
 
-  // Retrieve actor catalog entry and details
-  const actor = useMemo(() => {
-    const catalogEntry = ACTOR_CATALOG.find(a => a.id === actorId);
+  // Ignore details from the previous route while the next person request is loading.
+  const currentCatalogPerson = String(catalogPerson?.id) === String(id) ? catalogPerson : null;
+
+  const actor = (() => {
+    const catalogEntry = ACTOR_CATALOG.find((entry) => entry.id === actorId);
     const details = ACTOR_DETAILS[actorId];
-
     if (!catalogEntry) {
-      // Dynamic fallback for any actor navigated from Cast & Crew
       return {
-        name: actorName || "Featured Actor",
-        image: passedActor?.image || "/images/actor_hero_bg.png",
-            bio: [
-          `${actorName || "This artist"} is featured in the CINELITH cinematic catalog. Additional filmography and bio details are being aggregated.`
-        ],
+        name: currentCatalogPerson?.name || actorName || "Featured Artist",
+        image: currentCatalogPerson?.image || passedActor?.image || "",
+        bio: currentCatalogPerson?.biography ? [currentCatalogPerson.biography] : [`${actorName || "This artist"} is listed in TheTVDB. Biography details are not available.`],
         facts: [
-          { label: "Role", value: passedActor?.role || "Cast" },
-          { label: "Status", value: "Verified Artist" }
+          ...(currentCatalogPerson?.birth ? [{ label: "Born", value: currentCatalogPerson.birth }] : []),
+          ...(currentCatalogPerson?.death ? [{ label: "Died", value: currentCatalogPerson.death }] : []),
+          ...(currentCatalogPerson?.birthPlace ? [{ label: "Birthplace", value: currentCatalogPerson.birthPlace }] : []),
+          ...(passedActor?.role ? [{ label: "Role", value: passedActor.role }] : [])
         ],
-        stats: { movies: 0, awards: 0 },
-        filmography: [],
+        stats: { movies: currentCatalogPerson?.characters?.length || 0, awards: 0 },
+        filmography: (currentCatalogPerson?.characters || []).map((credit) => ({ ...credit, genre: "" })),
         awards: []
       };
     }
 
-    // Map matched films from catalog
     const filmography = MOVIE_CATALOG
       .filter((movie) => movie.cast?.some((name) => name.toLowerCase() === catalogEntry.name.toLowerCase()))
-      .map((movie) => ({
-        id: movie.tvdbId || null,
-        title: movie.title,
-        year: movie.year,
-        genre: movie.genre || "",
-        image: movie.image
-      }));
-
+      .map((movie) => ({ id: movie.tvdbId || null, title: movie.title, year: movie.year, genre: movie.genre || "", image: movie.image }));
     return {
       ...catalogEntry,
-      stats: { movies: filmography.length, awards: details?.awards?.length || 0 },
-      bio: details?.bio || ["No biography details available."],
+      stats: { movies: currentCatalogPerson?.characters?.length || filmography.length, awards: details?.awards?.length || 0 },
+      bio: currentCatalogPerson?.biography ? [currentCatalogPerson.biography] : details?.bio || ["No biography details available."],
       facts: details?.facts || [],
-      filmography,
+      filmography: currentCatalogPerson?.characters?.length ? currentCatalogPerson.characters : filmography,
       awards: details?.awards || []
     };
-  }, [actorId, actorName, passedActor?.image, passedActor?.role]);
+  })();
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-hidden font-sans">

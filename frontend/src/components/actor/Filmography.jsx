@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import MoviePoster from '../ui/MoviePoster';
 
 const Filmography = ({ movies }) => {
   const navigate = useNavigate();
@@ -13,15 +14,13 @@ const Filmography = ({ movies }) => {
           <div
             key={movie.id || movie.title}
             className="flex flex-col group cursor-pointer"
-            onClick={() => navigate(movie.id ? `/movie/${movie.id}` : `/explore?q=${encodeURIComponent(movie.title)}`)}
+            onClick={() => navigate(movie.id ? `/${movie.type === "series" ? "series" : "movie"}/${movie.id}${movie.type === "series" ? "" : "?source=tvdb"}` : `/explore?q=${encodeURIComponent(movie.title)}`)}
           >
             <div className="relative aspect-[2/3] rounded-xl overflow-hidden mb-3 bg-white/5 border border-white/10 shadow-lg group-hover:border-[#F5BF26]/40 transition-all duration-300">
-              <img 
-                src={movie.image} 
-                alt={movie.title} 
-                referrerPolicy="no-referrer"
-                loading="lazy"
-                decoding="async"
+              <MoviePoster
+                src={movie.image || movie.poster}
+                alt={movie.title}
+                id={movie.id}
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
             </div>

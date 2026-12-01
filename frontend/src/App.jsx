@@ -10,6 +10,7 @@ const Landing = lazy(() => import('./pages/Landing'))
 const ActorProfile = lazy(() => import('./pages/ActorProfile'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Explore = lazy(() => import('./pages/Explore'))
+const SearchResults = lazy(() => import('./pages/SearchResults'))
 const MovieDetails = lazy(() => import('./pages/MovieDetails'))
 const People = lazy(() => import('./pages/People'))
 const Profile = lazy(() => import('./pages/Profile'))
@@ -91,6 +92,7 @@ function AppRoutes() {
 
         {/* Discovery & Movies */}
         <Route path="/explore" element={<Explore />} />
+        <Route path="/search" element={<SearchResults />} />
         <Route path="/recommend" element={<Recommend />} />
         <Route path="/movies" element={<Navigate to="/explore" replace />} />
         <Route path="/movie/:id" element={<MovieDetails />} />

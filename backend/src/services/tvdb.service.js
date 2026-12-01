@@ -41,7 +41,7 @@ const tvdbGet = async (path, params = {}) => {
     return await axios.get(`${BASE}${path}`, {
       params,
       headers: { Authorization: `Bearer ${auth}` },
-      timeout: 8000
+      timeout: 15000
     });
   } catch (err) {
     if (err.response?.status === 401) {
@@ -51,7 +51,7 @@ const tvdbGet = async (path, params = {}) => {
       return axios.get(`${BASE}${path}`, {
         params,
         headers: { Authorization: `Bearer ${auth}` },
-        timeout: 8000
+        timeout: 15000
       });
     }
     throw err;
@@ -247,6 +247,37 @@ const getTvdbTitleDetails = async (mediaType, tvdbId) => {
 
 export const getTvdbMovieDetails = (tvdbId) => getTvdbTitleDetails("movie", tvdbId);
 export const getTvdbSeriesDetails = (tvdbId) => getTvdbTitleDetails("series", tvdbId);
+
+export const getTvdbPersonDetails = async (personId) => {
+  const id = Number(personId);
+  if (!id) return null;
+  try {
+    const response = await tvdbGet(`/people/${id}/extended`);
+    const person = response?.data?.data;
+    if (!person) return null;
+    return {
+      id,
+      name: person.name || "",
+      image: artworkUrl(person.image),
+      biography: (Array.isArray(person.biographies) ? person.biographies : []).find((entry) => entry.isPrimary)?.biography
+        || (Array.isArray(person.biographies) ? person.biographies[0]?.biography : "") || "",
+      birth: person.birth,
+      death: person.death,
+      birthPlace: person.birthPlace,
+      characters: (person.characters || []).map((credit) => ({
+        id: Number(credit.seriesId || credit.movieId || credit.series?.id || credit.movie?.id) || null,
+        title: credit.seriesName || credit.movieName || credit.series?.name || credit.movie?.name || credit.name || "",
+        type: credit.seriesId || credit.series ? "series" : "movie",
+        image: artworkUrl(credit.movie?.image || credit.series?.image || credit.image),
+        year: credit.movie?.year || credit.series?.year || "",
+        role: credit.name || ""
+      })).filter((credit) => credit.id && credit.title)
+    };
+  } catch (err) {
+    console.error("TVDB PERSON DETAILS ERROR:", err.message);
+    return null;
+  }
+};
 
 const matchesSearchTerms = (title, query) => {
   const normalize = (value) => String(value || "")
