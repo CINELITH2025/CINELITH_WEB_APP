@@ -1,56 +1,35 @@
 import { Link } from 'react-router-dom';
 import useUserStore from '../../store/useUserStore';
+import MoviePoster from '../ui/MoviePoster';
 
 const Rankings = () => {
   const user = useUserStore((state) => state.user);
-
-  // Fallbacks if onboarding is retaken or custom selections are empty
-  const topActorName = user?.favoriteActors?.[0] || "Timothée Chalamet";
-  const topMovie = user?.favoriteMovies?.[0] || { title: "Dune: Part Two", image: "/images/poster_4.jpg" };
+  const topMovies = (user?.topMovies?.length ? user.topMovies : user?.favoriteMovies || []).slice(0, 5);
 
   return (
     <section className="mb-12">
-      <h2 className="text-xl font-bold text-foreground mb-6">Rankings</h2>
-      
-      <div className="flex flex-col gap-8">
-        {/* Top Actor */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 group">
-          <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground font-bold uppercase tracking-wider mb-1">Top Actor Ranked</span>
-            <h3 className="text-2xl font-black text-white mb-2">{topActorName}</h3>
-            <Link to="/actor/1" className="text-sm text-gray-500 hover:text-white transition-colors">
-              View Actor Profile
-            </Link>
-          </div>
-          
-          <div className="w-full md:w-[400px] h-[160px] rounded-2xl overflow-hidden bg-white/5 border border-white/10 group-hover:border-[#F5BF26]/30 transition-all duration-300">
-            <img 
-              src="/images/actor_hero_bg.png" 
-              alt={topActorName} 
-              className="w-full h-full object-cover object-top opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500" 
-            />
-          </div>
+      <div className="flex items-end justify-between gap-4 mb-6">
+        <div>
+          <p className="text-xs text-[#F5BF26] font-bold uppercase tracking-wider">Your taste, ranked</p>
+          <h2 className="text-xl font-bold text-foreground mt-1">Top 5 Movies</h2>
         </div>
-
-        {/* Top Movie */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 group">
-          <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground font-bold uppercase tracking-wider mb-1">Top Movie Ranked</span>
-            <h3 className="text-2xl font-black text-white mb-2">{topMovie.title}</h3>
-            <Link to="/movies" className="text-sm text-gray-500 hover:text-white transition-colors">
-              Explore Movie Details
-            </Link>
-          </div>
-          
-          <div className="w-full md:w-[400px] h-[160px] rounded-2xl overflow-hidden bg-white/5 border border-white/10 group-hover:border-[#F5BF26]/30 transition-all duration-300">
-            <img 
-              src={topMovie.image} 
-              alt={topMovie.title} 
-              className="w-full h-full object-cover object-center opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500" 
-            />
-          </div>
-        </div>
+        <Link to="/profile" className="text-xs font-bold text-gray-400 hover:text-white">Edit your list</Link>
       </div>
+      {topMovies.length ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          {topMovies.map((movie, index) => (
+            <Link key={`${movie.type}-${movie.id}`} to={`/${movie.type === "tv" || movie.type === "series" ? "series" : "movie"}/${movie.id}`} className="group relative rounded-2xl p-2 bg-white/[0.03] border border-[#F5BF26]/30 shadow-[0_0_24px_rgba(245,191,38,0.14)] hover:shadow-[0_0_30px_rgba(245,191,38,0.28)] hover:-translate-y-1 transition-all">
+              <div className="aspect-[2/3] rounded-xl overflow-hidden">
+                <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="w-full h-full object-cover" />
+              </div>
+              <span className="absolute top-4 left-4 rounded-full bg-[#F5BF26] text-black text-xs font-black w-7 h-7 grid place-items-center shadow-lg">{index + 1}</span>
+              <p className="truncate text-sm font-bold text-white mt-3 px-1">{movie.title}</p>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-sm text-gray-400">Choose up to five favorites during onboarding to show them here.</div>
+      )}
     </section>
   );
 };

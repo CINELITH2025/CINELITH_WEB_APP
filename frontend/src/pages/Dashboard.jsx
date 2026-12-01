@@ -5,9 +5,9 @@ import InteractiveActivities from '../components/dashboard/InteractiveActivities
 import Analytics from '../components/dashboard/Analytics';
 import UnlockGate from '../components/auth/UnlockGate';
 import CinephileScoreCard from '../components/dashboard/CinephileScoreCard';
-import { Link } from 'react-router-dom';
+import Rankings from '../components/dashboard/Rankings';
 import useUserStore from '../store/useUserStore';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
 const Dashboard = () => {
   const isAuthenticated = useUserStore((state) => state.isAuthenticated);
@@ -69,14 +69,10 @@ const Dashboard = () => {
                 <p className="text-xs text-gray-500 font-bold tracking-wider mt-0.5">{user.username}</p>
               </div>
             </div>
-            <Link
-              to="/recommend"
-              className="flex items-center gap-2 bg-[#F5BF26] text-black font-black text-xs px-5 py-3 rounded-2xl hover:bg-[#F5C400] transition-colors"
-            >
-              Films For You <ArrowRight className="w-4 h-4" />
-            </Link>
             <CinephileScoreCard user={user} />
           </div>
+
+          <Rankings />
 
           {/* SECTION 2: PERSONA STATS & QUICK HIGHLIGHTS */}
           <section className="space-y-4 mb-10">
