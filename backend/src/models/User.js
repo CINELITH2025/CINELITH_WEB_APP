@@ -72,9 +72,10 @@ const notificationPreferencesSchema = new mongoose.Schema(
 const userSchema = new mongoose.Schema(
   {
     // Basic Information
-    name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
-    username: { type: String, unique: true, sparse: true, default: null },
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    username: { type: String, unique: true, sparse: true, default: undefined, lowercase: true, trim: true, minlength: 3, maxlength: 24 },
+    emailVerified: { type: Boolean, default: true },
     password: { type: String, required: true },
     avatar: { type: String, default: null },
     bio: { type: String, default: "" },

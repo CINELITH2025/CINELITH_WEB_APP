@@ -100,8 +100,18 @@ const useUserStore = create(
           username: username ? username.replace(/^@/, "") : undefined,
           bio
         });
+        return data;
+      },
+
+      verifySignup: async (email, code) => {
+        const { data } = await api.post("/auth/verify-registration", { email, code });
         setToken(data.token);
         return applyUser(data.user);
+      },
+
+      resendSignupVerification: async (email) => {
+        const { data } = await api.post("/auth/register/resend", { email });
+        return data;
       },
 
       login: async (email, password) => {

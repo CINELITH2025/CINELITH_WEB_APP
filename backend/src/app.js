@@ -81,6 +81,13 @@ const otpLimiter = rateLimit({
 app.use("/api", globalLimiter);
 app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/register", authLimiter);
+app.use("/api/auth/verify-registration", otpLimiter);
+app.use("/api/auth/username-availability", rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false
+}));
 app.use("/api/waitlist/send-otp", otpLimiter);
 app.use("/api/waitlist/verify-otp", otpLimiter);
 

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Sparkles, User, Mail, Lock, ArrowLeft, ArrowRight } from 'lucide-react';
 import useUserStore from '../store/useUserStore';
-import { apiErrorMessage } from '../lib/api';
+import { api, apiErrorMessage } from '../lib/api';
 
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -12,28 +12,54 @@ const Auth = () => {
   const [username, setUsername] = useState('');
   const [bio, setBio] = useState('');
   const [usernameStatus, setUsernameStatus] = useState(''); // '', 'available'
+  const [verificationEmail, setVerificationEmail] = useState('');
+  const [verificationCode, setVerificationCode] = useState('');
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
 
   const signupAction = useUserStore((state) => state.signup);
   const loginAction = useUserStore((state) => state.login);
+  const verifySignup = useUserStore((state) => state.verifySignup);
+  const resendSignupVerification = useUserStore((state) => state.resendSignupVerification);
 
-  const checkUsernameUniqueness = (val) => {
-    setUsernameStatus(val ? 'available' : '');
-  };
+  useEffect(() => {
+    const normalized = username.trim().replace(/^@/, '').toLowerCase();
+    if (isLogin || verificationEmail || !normalized) return undefined;
+    const timer = window.setTimeout(() => {
+      if (!/^[a-z0-9_]{3,24}$/.test(normalized)) {
+        setUsernameStatus('invalid');
+        return;
+      }
+      setUsernameStatus('checking');
+      api.get('/auth/username-availability', { params: { username: normalized } })
+        .then(({ data }) => setUsernameStatus(data.available ? 'available' : 'taken'))
+        .catch(() => setUsernameStatus(''));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [username, isLogin, verificationEmail]);
 
   const handleUsernameChange = (e) => {
     const val = e.target.value.replace(/\s+/g, '_');
     setUsername(val);
-    checkUsernameUniqueness(val);
+    setUsernameStatus(val ? 'checking' : '');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setNotice('');
 
-    if (!email || !password || (!isLogin && (!name || !username))) {
+    if (isLogin && (!email || !password)) {
+      setError('Enter your email and password.');
+      return;
+    }
+    if (!isLogin && verificationEmail && !/^\d{6}$/.test(verificationCode)) {
+      setError('Enter the six-digit verification code from your email.');
+      return;
+    }
+    if (!isLogin && !verificationEmail && (!email || !password || !name || !username)) {
       setError('Please fill in all fields.');
       return;
     }
@@ -43,14 +69,30 @@ const Auth = () => {
       if (isLogin) {
         const user = await loginAction(email, password);
         navigate(user?.onboardingCompleted ? '/dashboard' : '/onboarding');
+      } else if (verificationEmail) {
+        const user = await verifySignup(verificationEmail, verificationCode);
+        navigate(user?.onboardingCompleted ? '/dashboard' : '/onboarding');
       } else {
-        await signupAction(name, email, password, username, bio);
-        navigate('/onboarding');
+        const result = await signupAction(name, email, password, username, bio);
+        setVerificationEmail(result.email || email.trim().toLowerCase());
+        setVerificationCode('');
+        setNotice('Verification code sent. Check your email to finish creating your account.');
       }
     } catch (err) {
       setError(apiErrorMessage(err, 'Authentication failed. Please try again.'));
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setError('');
+    setNotice('');
+    try {
+      await resendSignupVerification(verificationEmail);
+      setNotice('A new verification code was sent.');
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not resend the verification code.'));
     }
   };
 
@@ -126,7 +168,7 @@ const Auth = () => {
 
           {/* Form Inputs */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-            {!isLogin && (
+            {!isLogin && !verificationEmail && (
               <>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Full Name</label>
@@ -195,6 +237,9 @@ const Auth = () => {
                       Username is already taken
                     </span>
                   )}
+                  {usernameStatus === 'invalid' && (
+                    <span className="text-[10px] text-red-400 font-bold px-1">Use 3–24 letters, numbers, or underscores.</span>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -217,25 +262,46 @@ const Auth = () => {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  readOnly={Boolean(verificationEmail)}
                   placeholder="you@example.com"
                   className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-[#F5BF26]/40 focus:bg-white/10 transition-all text-sm text-white placeholder:text-gray-600"
                 />
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Password</label>
-              <div className="relative flex items-center group">
-                <Lock className="absolute left-4 w-4 h-4 text-gray-500 group-focus-within:text-[#F5BF26] transition-colors" />
+            {!verificationEmail ? (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Password</label>
+                <div className="relative flex items-center group">
+                  <Lock className="absolute left-4 w-4 h-4 text-gray-500 group-focus-within:text-[#F5BF26] transition-colors" />
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={isLogin ? '••••••••' : 'At least 12 characters'}
+                    minLength={isLogin ? undefined : 12}
+                    maxLength={72}
+                    className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-[#F5BF26]/40 focus:bg-white/10 transition-all text-sm text-white placeholder:text-gray-600"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Email verification code</label>
                 <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-[#F5BF26]/40 focus:bg-white/10 transition-all text-sm text-white placeholder:text-gray-600"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={verificationCode}
+                  onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="6-digit code"
+                  className="w-full px-4 py-3.5 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-[#F5BF26]/40 focus:bg-white/10 transition-all text-sm tracking-[0.35em] text-white placeholder:text-gray-600"
                 />
               </div>
-            </div>
+            )}
+
+            {notice && <p role="status" className="text-xs text-emerald-300">{notice}</p>}
 
             {/* Submit Button */}
             <button
@@ -243,9 +309,14 @@ const Auth = () => {
               disabled={isSubmitting}
               className="w-full py-4 mt-2 rounded-xl bg-[#F5BF26] hover:bg-[#F5BF26] text-black font-black text-sm transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer group disabled:opacity-60"
             >
-              <span>{isSubmitting ? 'Please wait...' : (isLogin ? 'Sign In' : 'Sign Up')}</span>
+              <span>{isSubmitting ? 'Please wait...' : (isLogin ? 'Sign In' : verificationEmail ? 'Verify Email' : 'Sign Up')}</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </button>
+            {!isLogin && verificationEmail && (
+              <button type="button" onClick={handleResendCode} disabled={isSubmitting} className="mt-4 text-xs font-bold text-[#F5BF26] hover:underline disabled:opacity-50">
+                Resend verification code
+              </button>
+            )}
           </form>
 
           {/* Toggle Link */}
@@ -254,7 +325,13 @@ const Auth = () => {
               {isLogin ? "Don't have an account? " : "Already have an account? "}
             </span>
             <button
-              onClick={() => setIsLogin(!isLogin)}
+              onClick={() => {
+                setIsLogin(!isLogin);
+                setVerificationEmail('');
+                setVerificationCode('');
+                setError('');
+                setNotice('');
+              }}
               className="text-[#F5BF26] hover:underline font-black cursor-pointer bg-transparent border-none"
             >
               {isLogin ? 'Create one' : 'Sign in here'}

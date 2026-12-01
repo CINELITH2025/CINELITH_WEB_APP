@@ -1,59 +1,200 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
+import { createHmac, randomInt, timingSafeEqual } from "crypto";
 import User from "../models/User.js";
+import PendingRegistration from "../models/PendingRegistration.js";
 import { serializeUser } from "../utils/user.serializer.js";
 import { refreshCinephileScore } from "../services/cinephile-score.service.js";
+import { sendVerificationCode } from "../services/email.service.js";
 
 const router = express.Router();
 
 const signToken = (userId) =>
   jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
 
+const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
+const normalizeUsername = (username) => String(username || "").trim().replace(/^@/, "").toLowerCase();
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const codeHash = (email, code) => createHmac("sha256", process.env.JWT_SECRET)
+  .update(`${email}:${code}`)
+  .digest("hex");
+const codeMatches = (email, code, expected) => {
+  const actualBuffer = Buffer.from(codeHash(email, code), "hex");
+  const expectedBuffer = Buffer.from(expected || "", "hex");
+  return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
+};
+const createCode = () => String(randomInt(100000, 1000000));
+
+const registrationInput = (body) => {
+  const name = String(body.name || "").trim();
+  const email = normalizeEmail(body.email);
+  const username = normalizeUsername(body.username);
+  const password = typeof body.password === "string" ? body.password : "";
+  const bio = String(body.bio || "").trim();
+
+  if (name.length < 1 || name.length > 80) return { error: "Name must be between 1 and 80 characters" };
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email address" };
+  if (!/^[a-z0-9_]{3,24}$/.test(username)) return { error: "Username must be 3–24 characters using letters, numbers, and underscores" };
+  if (password.length < 12 || Buffer.byteLength(password, "utf8") > 72) return { error: "Password must be at least 12 characters and no more than 72 bytes" };
+  if (bio.length > 500) return { error: "Bio must be 500 characters or fewer" };
+  return { value: { name, email, username, password, bio } };
+};
+
 /* =====================
    REGISTER (includes onboarding)
 ===================== */
 router.post("/register", async (req, res, next) => {
   try {
-    const { name, email, password, bio, username, avatar } = req.body;
+    const parsed = registrationInput(req.body);
+    if (parsed.error) return res.status(400).json({ message: parsed.error });
+    const { name, email, username, password, bio } = parsed.value;
 
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: "name, email, password required" });
+    const [existingEmail, existingUsername, existingPending] = await Promise.all([
+      User.findOne({ email: new RegExp(`^${escapeRegex(email)}$`, "i") }).select("_id"),
+      User.findOne({ username: new RegExp(`^${escapeRegex(username)}$`, "i") }).select("_id"),
+      PendingRegistration.findOne({ $or: [{ email }, { username }] }).select("email username")
+    ]);
+    if (existingEmail) return res.status(409).json({ message: "Email already registered" });
+    if (existingUsername) return res.status(409).json({ message: "Username already taken" });
+    if (existingPending?.email === email && existingPending?.username === username) {
+      return res.status(202).json({ message: "Registration is waiting for email verification", email });
     }
+    if (existingPending) return res.status(409).json({ message: "Username is already reserved by a pending registration" });
 
-    const existing = await User.findOne({ email });
-
-    if (existing) {
-      return res.status(409).json({ message: "Email already registered" });
-    }
-
-    if (username) {
-      const taken = await User.findOne({ username });
-      if (taken) {
-        return res.status(409).json({ message: "Username already taken" });
-      }
-    }
-
-    const hashed = await bcrypt.hash(password, 10);
-
-    const user = await User.create({
+    const code = createCode();
+    const now = new Date();
+    const pending = await PendingRegistration.create({
       name,
       email,
-      password: hashed,
-      bio: bio || "",
-      username: username || undefined,
-      avatar: avatar || null,
-      onboardingCompleted: false
+      username,
+      password: await bcrypt.hash(password, 12),
+      bio,
+      verificationHash: codeHash(email, code),
+      expiresAt: new Date(now.getTime() + 10 * 60 * 1000),
+      resendAfter: new Date(now.getTime() + 60 * 1000),
+      attempts: 0
     });
 
-    const safeUser = await User.findById(user._id).select("-password").lean();
+    try {
+      await sendVerificationCode(email, code);
+    } catch (mailError) {
+      await PendingRegistration.deleteOne({ _id: pending._id });
+      console.error("REGISTRATION EMAIL DELIVERY ERROR:", mailError.message);
+      return res.status(503).json({ message: "We could not send the verification email. Please try again later." });
+    }
 
+    res.status(202).json({ message: "Verification code sent", email });
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ message: "Email or username is already in use" });
+    next(err);
+  }
+});
+
+router.get("/username-availability", async (req, res, next) => {
+  try {
+    const username = normalizeUsername(req.query.username);
+    if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+      return res.status(400).json({ available: false, message: "Username must be 3–24 characters using letters, numbers, and underscores" });
+    }
+    const pattern = new RegExp(`^${escapeRegex(username)}$`, "i");
+    const [user, pending] = await Promise.all([
+      User.exists({ username: pattern }),
+      PendingRegistration.exists({ username })
+    ]);
+    res.json({ available: !user && !pending });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/register/resend", async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body.email);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ message: "Enter a valid email address" });
+    }
+    const pending = await PendingRegistration.findOne({ email });
+    if (!pending) return res.status(404).json({ message: "No pending registration found" });
+    if (pending.expiresAt <= new Date()) {
+      await pending.deleteOne();
+      return res.status(400).json({ message: "Verification expired. Please sign up again." });
+    }
+    if (pending.resendAfter > new Date()) {
+      return res.status(429).json({ message: "Please wait before requesting another code" });
+    }
+
+    const code = createCode();
+    pending.verificationHash = codeHash(email, code);
+    pending.expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    pending.resendAfter = new Date(Date.now() + 60 * 1000);
+    pending.attempts = 0;
+    await pending.save();
+    await sendVerificationCode(email, code);
+    res.json({ message: "A new verification code was sent" });
+  } catch (err) {
+    console.error("REGISTRATION OTP RESEND ERROR:", err.message);
+    res.status(503).json({ message: "We could not send the verification email. Please try again later." });
+  }
+});
+
+router.post("/verify-registration", async (req, res, next) => {
+  const email = normalizeEmail(req.body.email);
+  const code = String(req.body.code || "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
+    return res.status(400).json({ message: "Enter the email address and its six-digit verification code" });
+  }
+
+  try {
+    const pending = await PendingRegistration.findOne({ email });
+    if (!pending) return res.status(404).json({ message: "No pending registration found" });
+    if (pending.expiresAt <= new Date()) return res.status(400).json({ message: "Verification code expired. Request a new one." });
+    if (pending.attempts >= 5) return res.status(429).json({ message: "Too many incorrect codes. Request a new code." });
+    if (!codeMatches(email, code, pending.verificationHash)) {
+      await PendingRegistration.updateOne(
+        { _id: pending._id, attempts: { $lt: 5 } },
+        { $inc: { attempts: 1 } }
+      );
+      return res.status(400).json({ message: "Invalid verification code" });
+    }
+
+    const session = await mongoose.startSession();
+    let userId;
+    try {
+      await session.withTransaction(async () => {
+        const current = await PendingRegistration.findOne({ email }).session(session);
+        if (!current || current.expiresAt <= new Date() || current.attempts >= 5 || !codeMatches(email, code, current.verificationHash)) {
+          const error = new Error("Verification code is invalid or expired");
+          error.status = 400;
+          throw error;
+        }
+        const [user] = await User.create([{
+          name: current.name,
+          email: current.email,
+          username: current.username,
+          password: current.password,
+          bio: current.bio,
+          avatar: null,
+          emailVerified: true,
+          onboardingCompleted: false
+        }], { session });
+        userId = user._id;
+        await PendingRegistration.deleteOne({ _id: current._id }, { session });
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    const safeUser = await User.findById(userId).select("-password").lean();
     res.status(201).json({
-      message: "User registered",
-      token: signToken(user._id),
+      message: "Email verified and account created",
+      token: signToken(userId),
       user: serializeUser(safeUser)
     });
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ message: err.message });
+    if (err.code === 11000) return res.status(409).json({ message: "Email or username is already in use" });
     next(err);
   }
 });
@@ -64,10 +205,17 @@ router.post("/register", async (req, res, next) => {
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
+      return res.status(400).json({ message: "Email and password are required" });
+    }
 
-    const user = await User.findOne({ email });
+    const normalizedEmail = normalizeEmail(email);
+    const user = await User.findOne({ email: new RegExp(`^${escapeRegex(normalizedEmail)}$`, "i") });
     if (!user) {
       return res.status(401).json({ message: "Invalid credentials" });
+    }
+    if (user.emailVerified === false) {
+      return res.status(403).json({ message: "Verify your email before signing in" });
     }
 
     const ok = await bcrypt.compare(password, user.password);
