@@ -266,10 +266,13 @@ export const getTvdbPersonDetails = async (personId) => {
       birthPlace: person.birthPlace,
       awards: (Array.isArray(person.awards) ? person.awards : [])
         .map((award) => ({
+          ...award,
           id: Number(award.id) || null,
-          title: String(award.name || "").trim(),
-          details: "",
-          year: ""
+          title: String(award.name || award.title || "").trim(),
+          category: String(award.category || "").trim(),
+          details: String(award.details || "").trim(),
+          year: String(award.year || award.awardYear || ""),
+          ...(typeof award.isWinner === "boolean" ? { isWinner: award.isWinner } : {})
         }))
         .filter((award) => award.title),
       characters: (person.characters || []).map((credit) => ({

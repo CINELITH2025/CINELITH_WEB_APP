@@ -26,12 +26,23 @@ const AwardsSection = ({ awards }) => {
                 <h3 className="font-bold text-white text-sm md:text-base mb-1">
                   {award.title}
                 </h3>
-                {award.details && <p className="text-xs text-gray-400 font-medium">{award.details}</p>}
+                {(award.category || award.details) && (
+                  <p className="text-xs text-gray-400 font-medium">
+                    {[award.category, award.details].filter(Boolean).join(" · ")}
+                  </p>
+                )}
               </div>
             </div>
 
             {/* Right Side: Year */}
-            {award.year && <span className="text-sm font-black text-[#F5BF26] shrink-0 ml-4">{award.year}</span>}
+            <div className="flex items-center gap-3 shrink-0 ml-4">
+              {typeof award.isWinner === "boolean" && (
+                <span className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${award.isWinner ? "bg-[#F5BF26]/15 text-[#F5BF26]" : "bg-white/10 text-gray-300"}`}>
+                  {award.isWinner ? "Winner" : "Nominee"}
+                </span>
+              )}
+              {award.year && <span className="text-sm font-black text-[#F5BF26]">{award.year}</span>}
+            </div>
           </div>
         ))}
       </div>
