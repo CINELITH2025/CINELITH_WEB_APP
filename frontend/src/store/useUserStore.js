@@ -72,6 +72,7 @@ const useUserStore = create(
       chats: {},
       following: [],
       followRequests: [],
+      outgoingFriendRequests: [],
 
       bootstrap: async () => {
         const token = getToken();
@@ -120,6 +121,7 @@ const useUserStore = create(
           chats: {},
           following: [],
           followRequests: [],
+          outgoingFriendRequests: [],
           error: null
         });
       },
@@ -252,6 +254,13 @@ const useUserStore = create(
         return data.notifications || [];
       },
 
+      fetchFriendRequests: async () => {
+        const { data } = await api.get("/users/friend-requests");
+        const outgoing = data.outgoing || [];
+        set({ outgoingFriendRequests: outgoing });
+        return data;
+      },
+
       recommendMovie: async (movie) => {
         const { data } = await api.post("/recommend", {
           movieId: movie.movieId,
@@ -262,8 +271,23 @@ const useUserStore = create(
       },
 
       connectUser: async (userId) => {
-        await api.post(`/users/connect/${userId}`);
+        await api.post(`/users/friend-requests/${userId}`);
+        await get().fetchFriendRequests();
+      },
+
+      acceptFriendRequest: async (requestId) => {
+        await api.post(`/users/friend-requests/${requestId}/accept`);
         await get().fetchMe();
+      },
+
+      rejectFriendRequest: async (requestId) => {
+        await api.post(`/users/friend-requests/${requestId}/reject`);
+        await get().fetchMe();
+      },
+
+      cancelFriendRequest: async (requestId) => {
+        await api.delete(`/users/friend-requests/${requestId}`);
+        await get().fetchFriendRequests();
       },
 
       followUser: async (userId) => {

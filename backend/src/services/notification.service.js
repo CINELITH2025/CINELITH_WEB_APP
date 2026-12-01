@@ -1,9 +1,9 @@
 import Notification from "../models/Notification.js";
 import User from "../models/User.js";
 
-export const createNotification = async ({ userId, type, title, text }) => {
+export const createNotification = async ({ userId, type, title, text, actorId = null, requestId = null }) => {
   if (!userId || !title) return null;
-  const notification = await Notification.create({ userId, type, title, text });
+  const notification = await Notification.create({ userId, type, title, text, actorId, requestId });
   await User.findByIdAndUpdate(userId, { $inc: { unreadCount: 1 } });
   return notification;
 };

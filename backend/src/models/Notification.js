@@ -8,6 +8,8 @@ const notificationSchema = new mongoose.Schema(
       enum: ["follow", "connect", "friend_request", "message"],
       required: true
     },
+    actorId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    requestId: { type: mongoose.Schema.Types.ObjectId, ref: "FriendRequest", default: null },
     title: { type: String, required: true },
     text: { type: String, required: true },
     read: { type: Boolean, default: false }

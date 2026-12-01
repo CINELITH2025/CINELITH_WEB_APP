@@ -12,6 +12,12 @@ router.get("/:friendId", protect, async (req, res, next) => {
     const me = String(req.user.id);
     const friendId = String(req.params.friendId);
 
+    if (!mongoose.isValidObjectId(friendId)) {
+      return res.status(400).json({ message: "Invalid conversation user" });
+    }
+    const isConnected = await User.exists({ _id: me, friends: friendId });
+    if (!isConnected) return res.status(403).json({ message: "You can chat after accepting a connection request" });
+
     const friend = await User.findById(friendId).select("name avatar");
     if (!friend) {
       return res.status(404).json({ message: "User not found" });
@@ -53,10 +59,13 @@ router.post("/:friendId", protect, async (req, res, next) => {
     if (!text) return res.status(400).json({ message: "Message text is required" });
 
     const [sender, receiver] = await Promise.all([
-      User.findById(senderId).select("name"),
+      User.findById(senderId).select("name friends"),
       User.findById(receiverId).select("_id")
     ]);
     if (!sender || !receiver) return res.status(404).json({ message: "Conversation user not found" });
+    if (!sender.friends.some((id) => String(id) === receiverId)) {
+      return res.status(403).json({ message: "You can chat after accepting a connection request" });
+    }
 
     const inputShare = req.body.share && typeof req.body.share === "object" ? req.body.share : null;
     const message = await Message.create({

@@ -78,8 +78,11 @@ const People = () => {
   const navigate = useNavigate();
   const user = useUserStore((state) => state.user);
   const connectUser = useUserStore((state) => state.connectUser);
-  const followUser = useUserStore((state) => state.followUser);
+  const cancelFriendRequest = useUserStore((state) => state.cancelFriendRequest);
+  const fetchFriendRequests = useUserStore((state) => state.fetchFriendRequests);
+  const outgoingFriendRequests = useUserStore((state) => state.outgoingFriendRequests);
   const friendIds = (user?.friends || []).map((friend) => String(friend._id || friend));
+  const outgoingIds = outgoingFriendRequests.map((request) => String(request.recipientId?._id || request.recipientId));
   const followingIds = user?.following || [];
 
   const [people, setPeople] = useState([]);
@@ -89,6 +92,29 @@ const People = () => {
   const [selectedMovie, setSelectedMovie] = useState("All");
   const [sortByMatch, setSortByMatch] = useState(true);
   const [selectedProfileUser, setSelectedProfileUser] = useState(null);
+  const [connectionError, setConnectionError] = useState("");
+
+  useEffect(() => {
+    if (user?._id) fetchFriendRequests().catch(() => null);
+  }, [user?._id, fetchFriendRequests]);
+
+  const sendConnectionRequest = async (targetId) => {
+    setConnectionError("");
+    try {
+      await connectUser(targetId);
+    } catch (error) {
+      setConnectionError(error.response?.data?.message || "Could not send the request. Please try again.");
+    }
+  };
+
+  const withdrawConnectionRequest = async (requestId) => {
+    setConnectionError("");
+    try {
+      await cancelFriendRequest(requestId);
+    } catch (error) {
+      setConnectionError(error.response?.data?.message || "Could not cancel the request. Please try again.");
+    }
+  };
 
   // Dynamic values extraction
   const availableGenres = useMemo(() => {
@@ -283,7 +309,8 @@ const People = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 mb-16">
             {filteredMembers.map((member, idx) => {
               const isFollowing = followingIds.includes(String(member._id));
-              const isRequested = friendIds.includes(String(member._id));
+              const isConnected = friendIds.includes(String(member._id));
+              const isRequested = outgoingIds.includes(String(member._id));
 
               return (
                 <div 
@@ -315,13 +342,17 @@ const People = () => {
 
                     <div className="flex items-center justify-between mt-5 border-t border-white/5 pt-4">
                       <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider">{member.role}</span>
-                      {isFollowing ? (
-                        <span className="text-[10px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-0.5">
-                          <Check className="w-3.5 h-3.5" strokeWidth={3} /> Following
-                        </span>
-                      ) : isRequested ? (
+                      {isConnected ? (
                         <span className="text-[10px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-0.5">
                           <Check className="w-3.5 h-3.5" strokeWidth={3} /> Connected
+                        </span>
+                      ) : isRequested ? (
+                        <span className="text-[10px] font-black text-amber-400 uppercase tracking-wider flex items-center gap-0.5">
+                          <Hourglass className="w-3.5 h-3.5" /> Request sent
+                        </span>
+                      ) : isFollowing ? (
+                        <span className="text-[10px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-0.5">
+                          <Check className="w-3.5 h-3.5" strokeWidth={3} /> Following
                         </span>
                       ) : (
                         <span className="text-[10px] text-[#F5BF26] font-black uppercase tracking-wider hover:underline">
@@ -351,7 +382,8 @@ const People = () => {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-6">
             {people.slice(0, 6).map((sUser) => {
               const isFollowing = followingIds.includes(String(sUser._id));
-              const isRequested = friendIds.includes(String(sUser._id));
+              const isConnected = friendIds.includes(String(sUser._id));
+              const isRequested = outgoingIds.includes(String(sUser._id));
 
               return (
                 <div 
@@ -361,9 +393,9 @@ const People = () => {
                 >
                   <div className="w-16 h-16 rounded-full overflow-hidden mb-3 border-2 border-transparent group-hover:border-[#F5BF26] transition-all p-0.5 bg-white/5 shrink-0 relative">
                     <img src={sUser.avatar} alt={sUser.name} className="w-full h-full object-cover rounded-full" />
-                    {(isFollowing || isRequested) && (
+                    {(isFollowing || isConnected || isRequested) && (
                       <div className="absolute -bottom-1 -right-1 bg-[#F5BF26] text-black w-5 h-5 rounded-full flex items-center justify-center border border-background">
-                        {isFollowing ? <UserCheck className="w-3.5 h-3.5" /> : <Hourglass className="w-3.5 h-3.5" />}
+                        {isConnected ? <Check className="w-3.5 h-3.5" /> : isFollowing ? <UserCheck className="w-3.5 h-3.5" /> : <Hourglass className="w-3.5 h-3.5" />}
                       </div>
                     )}
                   </div>
@@ -457,44 +489,42 @@ const People = () => {
 
             {/* Actions */}
             <div className="flex items-center gap-3">
-              <Button
-                onClick={() => (friendIds.includes(String(selectedProfileUser._id))
-                  ? followUser(selectedProfileUser._id)
-                  : connectUser(selectedProfileUser._id))}
-                className={`flex-1 font-black text-xs py-4.5 rounded-xl cursor-pointer transition-all border ${
-                  friendIds.includes(String(selectedProfileUser._id))
-                    ? 'bg-[#F5BF26]/10 border-[#F5BF26]/40 text-[#F5BF26]'
-                    : followingIds.includes(String(selectedProfileUser._id))
-                      ? 'bg-yellow-500/5 border-yellow-500/30 text-yellow-500/80'
-                      : 'bg-white text-black hover:bg-gray-200 border-white'
-                }`}
-              >
-                {friendIds.includes(String(selectedProfileUser._id)) ? (
+              {friendIds.includes(String(selectedProfileUser._id)) ? (
+                <Button disabled className="flex-1 font-black text-xs py-4.5 border bg-[#F5BF26]/10 border-[#F5BF26]/40 text-[#F5BF26]">
                   <>
                     <Check className="w-4 h-4 mr-2" strokeWidth={3} />
                     Connected
                   </>
-                ) : followingIds.includes(String(selectedProfileUser._id)) ? (
-                  <>
-                    <UserCheck className="w-4 h-4 mr-2" />
-                    Following
-                  </>
-                ) : (
-                  <>
-                    <UserPlus className="w-4 h-4 mr-2" />
-                    Connect
-                  </>
-                )}
-              </Button>
+                </Button>
+              ) : outgoingIds.includes(String(selectedProfileUser._id)) ? (
+                <Button
+                  onClick={() => {
+                    const request = outgoingFriendRequests.find((item) => String(item.recipientId?._id || item.recipientId) === String(selectedProfileUser._id));
+                    if (request) withdrawConnectionRequest(request._id);
+                  }}
+                  className="flex-1 font-black text-xs py-4.5 border bg-amber-500/10 border-amber-500/30 text-amber-300"
+                >
+                  <><X className="w-4 h-4 mr-2" />Cancel request</>
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => sendConnectionRequest(selectedProfileUser._id)}
+                  className="flex-1 font-black text-xs py-4.5 rounded-xl cursor-pointer transition-all border bg-white text-black hover:bg-gray-200 border-white"
+                >
+                  <><UserPlus className="w-4 h-4 mr-2" />Send request</>
+                </Button>
+              )}
 
               <Button
                 onClick={() => handleMessageRedirect(selectedProfileUser)}
-                className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-black text-xs py-4.5 rounded-xl cursor-pointer transition-all"
+                disabled={!friendIds.includes(String(selectedProfileUser._id))}
+                className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-black text-xs py-4.5 rounded-xl cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <MessageCircle className="w-4 h-4 mr-2" />
                 Message
               </Button>
             </div>
+            {connectionError && <p role="alert" className="mt-3 text-xs text-red-300">{connectionError}</p>}
 
           </div>
         </div>

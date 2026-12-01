@@ -48,6 +48,10 @@ export const initSocket = (server) => {
           socket.emit("message_error", { message: "Conversation user not found" });
           return;
         }
+        if (!sender.friends.some((id) => String(id) === receiverId)) {
+          socket.emit("message_error", { message: "You can chat after accepting a connection request" });
+          return;
+        }
 
         const saved = await Message.create({
           conversationKey: conversationKeyFor(senderId, receiverId),
