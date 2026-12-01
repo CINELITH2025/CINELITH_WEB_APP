@@ -5,7 +5,37 @@ import { Button } from '@/components/ui/button';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import useUserStore from '../store/useUserStore';
 import { formatCinephileScore } from '../lib/mapUser';
-import { Edit3, Plus, Trash2, Save, Star, X, Film, Heart, Bookmark, PlusCircle, Check } from 'lucide-react';
+import { Edit3, Plus, Trash2, Save, Star, X, Film, Heart, Bookmark, PlusCircle, ImagePlus } from 'lucide-react';
+import { apiErrorMessage } from '../lib/api';
+
+const MAX_AVATAR_BYTES = 512 * 1024;
+const MAX_SOURCE_IMAGE_BYTES = 10 * 1024 * 1024;
+
+const prepareAvatarFile = async (file) => {
+  if (file.size <= MAX_AVATAR_BYTES) return file;
+  const objectUrl = URL.createObjectURL(file);
+  const image = await new Promise((resolve, reject) => {
+    const element = new Image();
+    element.onload = () => resolve(element);
+    element.onerror = () => reject(new Error("This image could not be opened."));
+    element.src = objectUrl;
+  }).finally(() => URL.revokeObjectURL(objectUrl));
+  const scaleToFit = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+  let scale = scaleToFit;
+  for (let attempt = 0; attempt < 7; attempt += 1) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser cannot process the selected image.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const quality = Math.max(0.42, 0.86 - attempt * 0.08);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+    if (blob && blob.size <= MAX_AVATAR_BYTES) return new File([blob], "profile-photo.webp", { type: "image/webp" });
+    scale *= 0.82;
+  }
+  throw new Error("This image could not be reduced below 512 KB. Try a smaller image.");
+};
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -13,6 +43,8 @@ const Profile = () => {
   const isAuthenticated = useUserStore((state) => state.isAuthenticated);
   const user = useUserStore((state) => state.user);
   const updateProfile = useUserStore((state) => state.updateProfile);
+  const uploadAvatar = useUserStore((state) => state.uploadAvatar);
+  const removeAvatar = useUserStore((state) => state.removeAvatar);
   const createCustomList = useUserStore((state) => state.createCustomList);
   const deleteCustomList = useUserStore((state) => state.deleteCustomList);
   const addMovieToCustomList = useUserStore((state) => state.addMovieToCustomList);
@@ -26,19 +58,18 @@ const Profile = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editName, setEditName] = useState(user?.name || "");
   const [editBio, setEditBio] = useState(user?.bio || "");
-  const [editAvatar, setEditAvatar] = useState(user?.avatar || "");
+  const [editAvatar, setEditAvatar] = useState(user?.avatar || "/images/actor_1.png");
+  const [selectedAvatarFile, setSelectedAvatarFile] = useState(null);
+  const [removeAvatarRequested, setRemoveAvatarRequested] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isPreparingAvatar, setIsPreparingAvatar] = useState(false);
+  const [profileError, setProfileError] = useState("");
 
   // Custom List creation state
   const [newListName, setNewListName] = useState("");
   const [addingMovieToListId, setAddingMovieToListId] = useState(null);
   const [movieSearchQuery, setMovieSearchQuery] = useState("");
   const [listMovieOptions, setListMovieOptions] = useState([]);
-
-  // Mock avatar options for editing
-  const avatarOptions = [
-    "/images/actor_1.png",
-    "/images/actor_hero_bg.png"
-  ];
 
   const logout = useUserStore((state) => state.logout);
 
@@ -75,11 +106,51 @@ const Profile = () => {
 
   // Handle Profile Save
   const handleSaveProfile = async () => {
+    setIsSavingProfile(true);
+    setProfileError("");
     try {
-      await updateProfile(editName, editBio, editAvatar);
+      if (selectedAvatarFile) await uploadAvatar(selectedAvatarFile);
+      else if (removeAvatarRequested) await removeAvatar();
+      await updateProfile(editName, editBio);
+      setSelectedAvatarFile(null);
+      setRemoveAvatarRequested(false);
       setIsEditModalOpen(false);
     } catch (err) {
-      console.error(err);
+      setProfileError(apiErrorMessage(err, "Could not save your profile."));
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleAvatarFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setProfileError("Choose a JPEG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > MAX_SOURCE_IMAGE_BYTES) {
+      setProfileError("Choose an image smaller than 10 MB.");
+      return;
+    }
+    setIsPreparingAvatar(true);
+    setProfileError("");
+    try {
+      const prepared = await prepareAvatarFile(file);
+      const preview = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("Could not read this image file."));
+        reader.readAsDataURL(prepared);
+      });
+      setEditAvatar(preview);
+      setSelectedAvatarFile(prepared);
+      setRemoveAvatarRequested(false);
+    } catch (error) {
+      setProfileError(error.message || "Could not prepare this image.");
+    } finally {
+      setIsPreparingAvatar(false);
     }
   };
 
@@ -121,7 +192,10 @@ const Profile = () => {
                     onClick={() => {
                       setEditName(user.name);
                       setEditBio(user.bio);
-                      setEditAvatar(user.avatar);
+                      setEditAvatar(user.avatar || "/images/actor_1.png");
+                      setSelectedAvatarFile(null);
+                      setRemoveAvatarRequested(false);
+                      setProfileError("");
                       setIsEditModalOpen(true);
                     }}
                     className="bg-[#F5BF26] hover:bg-[#F5BF26] text-black font-black text-xs px-6 py-4.5 rounded-lg shadow-md cursor-pointer flex items-center gap-1.5"
@@ -478,26 +552,29 @@ const Profile = () => {
             </h3>
 
             <div className="flex flex-col gap-5">
-              {/* Profile Avatar Options Selector */}
-              <div className="flex flex-col gap-2">
-                <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Choose Avatar</label>
-                <div className="flex gap-4">
-                  {avatarOptions.map((opt, i) => (
-                    <button 
-                      key={i}
-                      onClick={() => setEditAvatar(opt)}
-                      className={`w-16 h-16 rounded-full overflow-hidden border-2 transition-all p-0.5 bg-white/5 relative ${
-                        editAvatar === opt ? 'border-[#F5BF26] scale-105' : 'border-transparent'
-                      }`}
-                    >
-                      <img src={opt} className="w-full h-full object-cover rounded-full" />
-                      {editAvatar === opt && (
-                        <div className="absolute inset-0 bg-[#F5BF26]/20 rounded-full flex items-center justify-center">
-                          <Check className="w-4 h-4 text-black bg-[#F5BF26] rounded-full p-0.5" strokeWidth={3} />
-                        </div>
-                      )}
+              {/* Profile image upload */}
+              <div className="flex items-center gap-4">
+                <div className="h-20 w-20 overflow-hidden rounded-full border-2 border-[#F5BF26]/40 bg-white/5">
+                  <img src={editAvatar || "/images/actor_1.png"} alt="Profile image preview" className="h-full w-full object-cover" />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-white hover:bg-white/5">
+                    <ImagePlus className="h-4 w-4 text-[#F5BF26]" />
+                    Upload photo
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleAvatarFile} className="sr-only" />
+                  </label>
+                  <span className="text-[10px] text-gray-500">JPEG, PNG, or WebP · up to 10 MB</span>
+                  {isPreparingAvatar && <span className="text-[10px] text-[#F5BF26]">Preparing image…</span>}
+                  {(user.hasUploadedAvatar || (user.avatar && user.avatar !== "/images/actor_1.png") || selectedAvatarFile) && (
+                    <button type="button" onClick={() => {
+                      setSelectedAvatarFile(null);
+                      setRemoveAvatarRequested(true);
+                      setEditAvatar("/images/actor_1.png");
+                      setProfileError("");
+                    }} className="self-start text-[11px] text-gray-400 underline hover:text-white">
+                      Remove photo
                     </button>
-                  ))}
+                  )}
                 </div>
               </div>
 
@@ -536,13 +613,16 @@ const Profile = () => {
                 </div>
               </div>
 
+              {profileError && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{profileError}</p>}
+
               {/* Actions */}
-              <Button 
+              <Button
                 onClick={handleSaveProfile}
-                className="w-full bg-[#F5BF26] hover:bg-[#F5BF26] text-black font-black text-sm py-4 mt-2 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                disabled={isSavingProfile || isPreparingAvatar}
+                className="w-full bg-[#F5BF26] hover:bg-[#F5BF26] text-black font-black text-sm py-4 mt-2 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <Save className="w-4 h-4" />
-                Save Changes
+                {isSavingProfile ? "Saving…" : "Save Changes"}
               </Button>
             </div>
           </div>

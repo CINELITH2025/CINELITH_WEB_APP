@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ThumbsUp, MessageSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import useUserStore from '../../store/useUserStore';
+import { resolveAvatarUrl } from '../../lib/mapUser';
 
 const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) => {
   const [activeTab, setActiveTab] = useState("Newest");
@@ -97,7 +98,7 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
     return (
       <div key={comment.id} className={`flex gap-4 ${isReply ? "pt-4" : "p-5 rounded-2xl bg-white/5 border border-white/10 shadow-md"}`}>
         <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-white/20">
-          <img src={comment.avatar} alt={comment.user} className="w-full h-full object-cover" />
+          <img src={resolveAvatarUrl(comment.avatar)} alt={comment.user} className="w-full h-full object-cover" />
         </div>
         <div className="flex-1 flex flex-col">
           <div className="flex items-center gap-3 mb-1">

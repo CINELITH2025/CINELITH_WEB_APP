@@ -32,6 +32,16 @@ export const mapMovie = (movie = {}) => {
   };
 };
 
+export const resolveAvatarUrl = (value) => {
+  if (!value) return "/images/actor_1.png";
+  if (!value.startsWith("/api/")) return value;
+  const configuredApi = import.meta.env.VITE_API_URL || "";
+  const origin = /^https?:\/\//i.test(configuredApi)
+    ? configuredApi.replace(/\/api\/?$/, "").replace(/\/+$/, "")
+    : "";
+  return `${origin}${value}`;
+};
+
 export const mapUser = (raw) => {
   if (!raw) return null;
 
@@ -41,7 +51,7 @@ export const mapUser = (raw) => {
           _id: String(friend._id),
           name: friend.name,
           email: friend.email,
-          avatar: friend.avatar || "/images/actor_1.png",
+          avatar: resolveAvatarUrl(friend.avatar),
           bio: friend.bio || ""
         }
       : { _id: String(friend), name: "Cinephile", avatar: "/images/actor_1.png" }
@@ -59,7 +69,8 @@ export const mapUser = (raw) => {
     email: raw.email,
     username,
     bio: raw.bio || "",
-    avatar: raw.avatar || "/images/actor_1.png",
+    avatar: resolveAvatarUrl(raw.avatar),
+    hasUploadedAvatar: Boolean(raw.avatarFileId),
     location: raw.location || "",
     onboardingCompleted: Boolean(raw.onboardingCompleted),
     favoriteMovies: (raw.favoriteMovies?.length ? raw.favoriteMovies : raw.topMovies || []).map(mapMovie),
@@ -123,7 +134,7 @@ export const mapPerson = (person) => ({
   movies: (person.topMovies || person.favoriteMovies || []).map((movie) => movie.title || movie),
   bio: person.bio || "Cinephile on CINELITH.",
   followers: 0,
-  avatar: person.avatar || "/images/actor_1.png",
+  avatar: resolveAvatarUrl(person.avatar),
   isPrivate: false,
   location: person.location || ""
 });

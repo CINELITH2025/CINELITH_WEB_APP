@@ -8,6 +8,7 @@ import { serializeUser } from "../utils/user.serializer.js";
 import { buildOnboardingFields } from "../utils/onboarding.js";
 import { recordUserRating, removeLikeRating } from "../services/knn-collect.service.js";
 import { createNotification } from "../services/notification.service.js";
+import { deleteAvatarImage, getAvatarBucket, saveAvatarImage } from "../services/avatar-storage.service.js";
 import {
   applyStreak,
   refreshCinephileScore
@@ -40,6 +41,67 @@ const getUserOr404 = async (id, res) => {
   return user;
 };
 
+/** Public profile image URLs contain an immutable GridFS file ID for CDN caching. */
+router.get("/avatar/:userId/:fileId", async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.userId) || !mongoose.isValidObjectId(req.params.fileId)) {
+      return res.sendStatus(404);
+    }
+    const user = await User.findById(req.params.userId).select("avatarFileId").lean();
+    if (!user?.avatarFileId || String(user.avatarFileId) !== req.params.fileId) return res.sendStatus(404);
+    const bucket = getAvatarBucket();
+    const fileId = new mongoose.mongo.ObjectId(req.params.fileId);
+    const file = await bucket.find({ _id: fileId, "metadata.userId": req.params.userId }).limit(1).next();
+    if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.contentType)) return res.sendStatus(404);
+    res.set({
+      "Content-Type": file.contentType,
+      "Content-Length": String(file.length),
+      "Cache-Control": "public, max-age=86400, immutable",
+      "X-Content-Type-Options": "nosniff"
+    });
+    const download = bucket.openDownloadStream(fileId);
+    download.on("error", (error) => {
+      if (!res.headersSent) return res.sendStatus(404);
+      res.destroy(error);
+    });
+    download.pipe(res);
+  } catch (error) { next(error); }
+});
+
+/** Upload a validated image and keep only its GridFS ID and URL on the user. */
+router.post("/me/avatar", protect, async (req, res, next) => {
+  let uploadedFileId = null;
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    const previousFileId = user.avatarFileId;
+    const stored = await saveAvatarImage({ userId: user._id, imageData: req.body.imageData });
+    uploadedFileId = stored.fileId;
+    user.avatarFileId = stored.fileId;
+    user.avatar = `/api/users/avatar/${user._id}/${stored.fileId}`;
+    await user.save();
+    await deleteAvatarImage(previousFileId).catch((error) => console.error("Old profile image cleanup failed:", error.message));
+    res.json({ avatar: user.avatar });
+  } catch (error) {
+    if (uploadedFileId) await deleteAvatarImage(uploadedFileId).catch(() => null);
+    if (error.status) return res.status(error.status).json({ message: error.message });
+    next(error);
+  }
+});
+
+router.delete("/me/avatar", protect, async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    const previousFileId = user.avatarFileId;
+    user.avatarFileId = null;
+    user.avatar = null;
+    await user.save();
+    await deleteAvatarImage(previousFileId).catch((error) => console.error("Profile image cleanup failed:", error.message));
+    res.json({ avatar: null });
+  } catch (error) { next(error); }
+});
+
 /**
  * GET PROFILE
  */
@@ -67,12 +129,11 @@ router.get("/me", protect, async (req, res, next) => {
  */
 router.patch("/me", protect, async (req, res, next) => {
   try {
-    const { name, avatar, bio, location } = req.body;
+    const { name, bio, location } = req.body;
     const user = await getUserOr404(req.user.id, res);
     if (!user) return;
 
     if (name !== undefined) user.name = name;
-    if (avatar !== undefined) user.avatar = avatar;
     if (bio !== undefined) user.bio = bio;
     if (location !== undefined) user.location = location;
 

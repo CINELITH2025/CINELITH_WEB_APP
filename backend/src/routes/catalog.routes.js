@@ -161,7 +161,20 @@ router.get("/movies/:id/comments", async (req, res, next) => {
       .sort({ createdAt: -1 })
       .limit(200)
       .lean();
-    res.json({ comments: nestComments(comments) });
+    const authorIds = [...new Set(comments.map((comment) => String(comment.userId)).filter(mongoose.isValidObjectId))];
+    const authors = await User.find({ _id: { $in: authorIds } }).select("_id avatar").lean();
+    const avatarByUserId = new Map(authors.map((author) => [String(author._id), author.avatar || "/images/actor_1.png"]));
+    const currentAvatars = comments.map((comment) => {
+      const userId = String(comment.userId);
+      const savedAvatar = String(comment.avatar || "");
+      return {
+        ...comment,
+        avatar: avatarByUserId.get(userId) || (savedAvatar.startsWith("/api/users/avatar/")
+          ? "/images/actor_1.png"
+          : savedAvatar || "/images/actor_1.png")
+      };
+    });
+    res.json({ comments: nestComments(currentAvatars) });
   } catch (err) {
     res.json({ comments: [] });
   }
@@ -216,7 +229,8 @@ router.post("/movies/:id/comments/:commentId/like", protect, async (req, res, ne
       comment.likes = (comment.likes || 0) + 1;
     }
     await comment.save();
-    res.json(serializeComment(comment));
+    const author = await User.findById(comment.userId).select("avatar").lean();
+    res.json(serializeComment({ ...comment.toObject(), avatar: author?.avatar || "/images/actor_1.png" }));
   } catch (err) {
     next(err);
   }

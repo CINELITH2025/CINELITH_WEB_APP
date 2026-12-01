@@ -141,9 +141,25 @@ const useUserStore = create(
         return applyUser(data);
       },
 
-      updateProfile: async (name, bio, avatar) => {
-        const { data } = await api.patch("/users/me", { name, bio, avatar });
+      updateProfile: async (name, bio) => {
+        const { data } = await api.patch("/users/me", { name, bio });
         return applyUser(data);
+      },
+
+      uploadAvatar: async (file) => {
+        const imageData = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Could not read this image file."));
+          reader.readAsDataURL(file);
+        });
+        await api.post("/users/me/avatar", { imageData });
+        return get().fetchMe();
+      },
+
+      removeAvatar: async () => {
+        await api.delete("/users/me/avatar");
+        return get().fetchMe();
       },
 
       saveOnboarding: async (favoriteMovies, watchlist, watchedMovies, favoriteActors, favoriteGenres) => {

@@ -78,6 +78,7 @@ const userSchema = new mongoose.Schema(
     emailVerified: { type: Boolean, default: true },
     password: { type: String, required: true },
     avatar: { type: String, default: null },
+    avatarFileId: { type: mongoose.Schema.Types.ObjectId, default: null },
     bio: { type: String, default: "" },
     location: { type: String, default: "" },
 
