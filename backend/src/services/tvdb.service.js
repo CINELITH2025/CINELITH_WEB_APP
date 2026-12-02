@@ -311,6 +311,25 @@ const matchesSearchTerms = (title, query) => {
   return matches >= Math.max(1, Math.ceil(queryTerms.length * 0.6));
 };
 
+export const dedupeTvdbHits = (hits = []) => {
+  const seenIds = new Set();
+  const seenTitles = new Set();
+  return hits.filter((hit) => {
+    const id = tvdbIdOf(hit);
+    const title = String(hit?.name || hit?.title || "").trim().toLocaleLowerCase();
+    const year = String(hit?.year || (hit?.first_air_time || "").slice(0, 4));
+    const rawType = String(hit?.type || "").toLowerCase();
+    const type = ["series", "tv", "show"].includes(rawType) ? "series" : "movie";
+    const normalizedTitle = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const titleKey = title ? `${type}:${normalizedTitle}:${year}` : "";
+    if (id != null && seenIds.has(id)) return false;
+    if (titleKey && seenTitles.has(titleKey)) return false;
+    if (id != null) seenIds.add(id);
+    if (titleKey) seenTitles.add(titleKey);
+    return true;
+  });
+};
+
 export const listTvdbMovies = async ({
   type = "movie",
   q = "",
@@ -333,9 +352,9 @@ export const listTvdbMovies = async ({
       limit: 50,
       ...(year ? { year: String(year) } : {})
     });
-    let hits = (res?.data?.data || []).filter((hit) =>
+    let hits = dedupeTvdbHits((res?.data?.data || []).filter((hit) =>
       matchesSearchTerms(hit.name || hit.title, needle)
-    );
+    ));
     const genreNeedle = String(genre || "").trim().toLowerCase();
     if (genreNeedle) {
       hits = hits.filter((hit) =>
@@ -359,11 +378,10 @@ export const listTvdbMovies = async ({
   if (genreId) params.genre = genreId;
 
   const res = await tvdbGet(`/${endpoint}/filter`, params);
-  const rows = res?.data?.data || [];
-  const total = res?.data?.links?.total_items || rows.length;
+  const rows = dedupeTvdbHits(res?.data?.data || []);
   const start = skip % 500;
   const movies = rows.slice(start, start + take).map((hit) => toClientTvdbMovie(hit, { type: mediaType }));
-  return { total, movies };
+  return { total: res?.data?.links?.total_items || rows.length, movies };
 };
 
 export const getTvdbHomeCatalog = async () => {

@@ -16,6 +16,7 @@ import {
   getTvdbPersonDetails,
   toClientTvdbMovie,
   tvdbSearch,
+  dedupeTvdbHits,
   listTvdbMovies,
   tvdbSearchPeople,
   tvdbCatalogFilters
@@ -64,7 +65,7 @@ router.get("/search", async (req, res) => {
   };
   try {
     const [hits, people] = await Promise.all([tvdbSearch(query), tvdbSearchPeople(query)]);
-    const titles = hits.filter((hit) => ["movie", "series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) && matchesQuery(hit.name || hit.title))
+    const titles = dedupeTvdbHits(hits.filter((hit) => ["movie", "series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) && matchesQuery(hit.name || hit.title)))
       .map((hit) => ({
         ...toClientTvdbMovie(hit, { type: ["series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) ? "series" : "movie" }),
         type: ["series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) ? "series" : "movie"
