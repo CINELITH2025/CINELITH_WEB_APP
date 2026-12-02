@@ -248,6 +248,31 @@ const getTvdbTitleDetails = async (mediaType, tvdbId) => {
 export const getTvdbMovieDetails = (tvdbId) => getTvdbTitleDetails("movie", tvdbId);
 export const getTvdbSeriesDetails = (tvdbId) => getTvdbTitleDetails("series", tvdbId);
 
+const normalizeCreditTitle = (value) => String(value || "")
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, " ")
+  .trim();
+
+const dedupePersonCredits = (credits = []) => {
+  const unique = new Map();
+  for (const credit of credits) {
+    const identity = credit.id != null
+      ? `${credit.type}:${credit.id}`
+      : `${credit.type}:${normalizeCreditTitle(credit.title)}:${credit.year || ""}`;
+    const previous = unique.get(identity);
+    unique.set(identity, previous ? {
+      ...previous,
+      ...Object.fromEntries(Object.entries(credit).filter(([, value]) => value !== "" && value != null)),
+      role: credit.role || previous.role || "",
+      image: credit.image || previous.image || "",
+      year: credit.year || previous.year || ""
+    } : credit);
+  }
+  return [...unique.values()];
+};
+
 export const getTvdbPersonDetails = async (personId) => {
   const id = Number(personId);
   if (!id) return null;
@@ -275,14 +300,14 @@ export const getTvdbPersonDetails = async (personId) => {
           ...(typeof award.isWinner === "boolean" ? { isWinner: award.isWinner } : {})
         }))
         .filter((award) => award.title),
-      characters: (person.characters || []).map((credit) => ({
+      characters: dedupePersonCredits((person.characters || []).map((credit) => ({
         id: Number(credit.seriesId || credit.movieId || credit.series?.id || credit.movie?.id) || null,
         title: credit.seriesName || credit.movieName || credit.series?.name || credit.movie?.name || credit.name || "",
         type: credit.seriesId || credit.series ? "series" : "movie",
         image: artworkUrl(credit.movie?.image || credit.series?.image || credit.image),
         year: credit.movie?.year || credit.series?.year || "",
         role: credit.name || ""
-      })).filter((credit) => credit.id && credit.title)
+      })).filter((credit) => credit.id && credit.title))
     };
   } catch (err) {
     console.error("TVDB PERSON DETAILS ERROR:", err.message);

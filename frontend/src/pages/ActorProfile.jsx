@@ -8,6 +8,23 @@ import Filmography from '../components/actor/Filmography';
 import AwardsSection from '../components/actor/AwardsSection';
 import useUserStore, { ACTOR_CATALOG, MOVIE_CATALOG } from '../store/useUserStore';
 
+const uniqueCredits = (credits = []) => {
+  const byIdentity = new Map();
+  for (const credit of credits) {
+    const normalizedTitle = String(credit.title || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const key = credit.id != null ? `${credit.type || 'movie'}:${credit.id}` : `${credit.type || 'movie'}:${normalizedTitle}:${credit.year || ''}`;
+    const previous = byIdentity.get(key);
+    byIdentity.set(key, previous ? {
+      ...previous,
+      ...Object.fromEntries(Object.entries(credit).filter(([, value]) => value !== '' && value != null)),
+      role: credit.role || previous.role || '',
+      image: credit.image || previous.image || '',
+      year: credit.year || previous.year || ''
+    } : credit);
+  }
+  return [...byIdentity.values()];
+};
+
 // Rich actor details mapped by catalog actor ID
 const ACTOR_DETAILS = {
   1: {
@@ -159,6 +176,7 @@ const ActorProfile = () => {
 
   // Ignore details from the previous route while the next person request is loading.
   const currentCatalogPerson = String(catalogPerson?.id) === String(id) ? catalogPerson : null;
+  const catalogCredits = uniqueCredits(currentCatalogPerson?.characters || []);
 
   const actor = (() => {
     const catalogEntry = ACTOR_CATALOG.find((entry) => entry.id === actorId);
@@ -174,8 +192,8 @@ const ActorProfile = () => {
           ...(currentCatalogPerson?.birthPlace ? [{ label: "Birthplace", value: currentCatalogPerson.birthPlace }] : []),
           ...(passedActor?.role ? [{ label: "Role", value: passedActor.role }] : [])
         ],
-        stats: { movies: currentCatalogPerson?.characters?.length || 0, awards: currentCatalogPerson?.awards?.length || 0 },
-        filmography: (currentCatalogPerson?.characters || []).map((credit) => ({ ...credit, genre: "" })),
+        stats: { movies: catalogCredits.length, awards: currentCatalogPerson?.awards?.length || 0 },
+        filmography: catalogCredits.map((credit) => ({ ...credit, genre: "" })),
         awards: currentCatalogPerson?.awards || []
       };
     }
@@ -186,12 +204,12 @@ const ActorProfile = () => {
     return {
       ...catalogEntry,
       stats: {
-        movies: currentCatalogPerson?.characters?.length || filmography.length,
+        movies: catalogCredits.length || filmography.length,
         awards: currentCatalogPerson?.awards?.length || 0
       },
       bio: currentCatalogPerson?.biography ? [currentCatalogPerson.biography] : details?.bio || ["No biography details available."],
       facts: details?.facts || [],
-      filmography: currentCatalogPerson?.characters?.length ? currentCatalogPerson.characters : filmography,
+      filmography: catalogCredits.length ? catalogCredits : filmography,
       awards: currentCatalogPerson?.awards || []
     };
   })();
