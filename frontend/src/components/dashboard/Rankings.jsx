@@ -13,7 +13,7 @@ const Rankings = () => {
           <p className="text-xs text-[#F5BF26] font-bold uppercase tracking-wider">Your taste, ranked</p>
           <h2 className="text-xl font-bold text-foreground mt-1">Top 5 Movies</h2>
         </div>
-        <Link to="/profile" className="text-xs font-bold text-gray-400 hover:text-white">Edit your list</Link>
+        <Link to="/profile?tab=Top5" className="text-xs font-bold text-gray-400 hover:text-white">Edit your list</Link>
       </div>
       {topMovies.length ? (
         <div className="grid grid-cols-5 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">

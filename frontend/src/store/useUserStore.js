@@ -146,6 +146,13 @@ const useUserStore = create(
         return applyUser(data);
       },
 
+      saveTopMovies: async (movies) => {
+        const { data } = await api.put("/users/me/top-movies", {
+          topMovies: movies.map(toBackendMovie)
+        });
+        return applyUser(data);
+      },
+
       uploadAvatar: async (file) => {
         const imageData = await new Promise((resolve, reject) => {
           const reader = new FileReader();

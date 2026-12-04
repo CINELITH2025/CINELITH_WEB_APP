@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import MoviePoster from "../components/ui/MoviePoster";
+import TopFiveEditor from "../components/dashboard/TopFiveEditor";
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import { Button } from '@/components/ui/button';
@@ -53,7 +54,10 @@ const Profile = () => {
   const searchCatalogTitles = useUserStore((state) => state.searchCatalogTitles);
 
 
-  const [activeTab, setActiveTab] = useState(searchParams.get("tab") === "Wishlist" ? "Wishlist" : "Liked Movies");
+  const [activeTab, setActiveTab] = useState(() => {
+    const requestedTab = searchParams.get("tab");
+    return ["Top5", "Wishlist", "My Reviews"].includes(requestedTab) ? requestedTab : "Liked Movies";
+  });
   
   // Edit Profile modal state
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -255,21 +259,23 @@ const Profile = () => {
 
             {/* Tabs */}
             <div className="flex border-b border-white/5 mb-8">
-              {["Liked Movies", "Wishlist", "My Reviews"].map((tab) => (
+              {["Top5", "Liked Movies", "Wishlist", "My Reviews"].map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`px-6 py-4 text-xs md:text-sm font-black tracking-wider uppercase transition-all relative cursor-pointer ${
+                  className={`px-3 sm:px-6 py-4 text-[10px] md:text-sm font-black tracking-wider uppercase whitespace-nowrap transition-all relative cursor-pointer ${
                     activeTab === tab ? 'text-white' : 'text-gray-500 hover:text-white'
                   }`}
                 >
-                  {tab}
+                  {tab === "Top5" ? "Top 5" : tab}
                   {activeTab === tab && (
                     <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#F5BF26]"></div>
                   )}
                 </button>
               ))}
             </div>
+
+            {activeTab === "Top5" && <TopFiveEditor />}
 
             {/* Poster Grid & Reviews List */}
             {activeTab === "Liked Movies" && (

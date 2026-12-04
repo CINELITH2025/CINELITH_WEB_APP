@@ -5,7 +5,7 @@ import FriendRequest, { friendPairKey } from "../models/FriendRequest.js";
 import Notification from "../models/Notification.js";
 import { protect } from "../middleware/auth.middleware.js";
 import { serializeUser } from "../utils/user.serializer.js";
-import { buildOnboardingFields } from "../utils/onboarding.js";
+import { buildOnboardingFields, normalizeMovies } from "../utils/onboarding.js";
 import { recordUserRating, removeLikeRating } from "../services/knn-collect.service.js";
 import { createNotification } from "../services/notification.service.js";
 import { deleteAvatarImage, getAvatarBucket, saveAvatarImage } from "../services/avatar-storage.service.js";
@@ -138,6 +138,38 @@ router.patch("/me", protect, async (req, res, next) => {
     if (location !== undefined) user.location = location;
 
     await user.save();
+
+    const updated = await loadSafeUser(req.user.id);
+    res.json(serializeUser(updated));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * UPDATE THE USER'S RANKED TOP FIVE MOVIES
+ */
+router.put("/me/top-movies", protect, async (req, res, next) => {
+  try {
+    if (!Array.isArray(req.body.topMovies) || req.body.topMovies.length !== 5) {
+      return res.status(400).json({ message: "Choose exactly five titles for your Top 5 list" });
+    }
+
+    const topMovies = normalizeMovies(req.body.topMovies);
+    const identities = topMovies.map((movie) => `${movie.type}:${movie.tvdbId}`);
+    if (
+      topMovies.length !== 5 ||
+      topMovies.some((movie) => !Number.isSafeInteger(movie.tvdbId) || movie.tvdbId < 1 || !movie.title) ||
+      new Set(identities).size !== 5
+    ) {
+      return res.status(400).json({ message: "Top 5 titles must have valid, unique catalog IDs" });
+    }
+
+    const user = await getUserOr404(req.user.id, res);
+    if (!user) return;
+    user.topMovies = topMovies;
+    await user.save();
+    await recordActivity(user, { streak: false });
 
     const updated = await loadSafeUser(req.user.id);
     res.json(serializeUser(updated));
