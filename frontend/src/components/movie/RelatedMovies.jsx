@@ -9,8 +9,13 @@ const RelatedMovies = ({ movies }) => {
     <section className="mb-12">
       <h2 className="text-2xl font-bold text-foreground mb-8">Related Movies</h2>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6">
-        {movies.map((movie, idx) => (
-          <div key={movie.id || idx} className="flex flex-col group cursor-pointer" onClick={() => movie.id && navigate(`/movie/${movie.id}`)}>
+        {movies.map((movie, idx) => {
+          const movieLensId = movie.movieId || movie.id;
+          const detailsPath = movie.tvdbId
+            ? `/movie/${movie.tvdbId}`
+            : `/movie/${movieLensId}?source=ml`;
+          return (
+          <div key={movie.id || movieLensId || idx} className="flex flex-col group cursor-pointer" onClick={() => (movie.tvdbId || movieLensId) && navigate(detailsPath)}>
             <div className="relative aspect-[2/3] rounded-2xl overflow-hidden mb-4 bg-white/5 border border-white/5">
               <MoviePoster 
                 src={movie.image || movie.poster} 
@@ -24,7 +29,8 @@ const RelatedMovies = ({ movies }) => {
               {movie.title}
             </h3>
           </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

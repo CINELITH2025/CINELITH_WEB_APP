@@ -14,6 +14,7 @@ import {
   getTvdbMovieDetails,
   getTvdbSeriesDetails,
   getTvdbPersonDetails,
+  tvdbMatchMovie,
   toClientTvdbMovie,
   tvdbSearch,
   dedupeTvdbHits,
@@ -144,10 +145,29 @@ router.get("/series/:id", async (req, res) => {
 
 router.get("/movies/:id", async (req, res) => {
   try {
-    const byTvdb = findCatalogMovie({ tvdbId: req.params.id });
-    const byMl = req.query.source === "tvdb" ? null : findCatalogMovie({ movieId: req.params.id });
-    const local = byTvdb || byMl;
-    const tvdbId = req.query.source === "tvdb" || byTvdb ? req.params.id : local?.tvdbId || req.params.id;
+    const source = String(req.query.source || "").toLowerCase();
+    let local = null;
+    let tvdbId;
+
+    if (source === "tvdb") {
+      tvdbId = req.params.id;
+      local = findCatalogMovie({ tvdbId });
+    } else if (source === "ml") {
+      local = findCatalogMovie({ movieId: req.params.id });
+      if (!local) return res.status(404).json({ message: "Movie not found in the ratings catalog" });
+      tvdbId = local.tvdbId;
+      if (!tvdbId) {
+        const match = await tvdbMatchMovie(local.title, local.year);
+        tvdbId = match?.tvdbId || null;
+      }
+      if (!tvdbId) return res.status(404).json({ message: "No matching TVDB movie was found" });
+    } else {
+      const byTvdb = findCatalogMovie({ tvdbId: req.params.id });
+      const byMl = findCatalogMovie({ movieId: req.params.id });
+      local = byTvdb || byMl;
+      tvdbId = byTvdb ? req.params.id : local?.tvdbId || req.params.id;
+    }
+
     const movie = await getTvdbMovieDetails(tvdbId);
     if (!movie) return res.status(404).json({ message: "Movie not found" });
     const knnMovieId = knnIdForTvdb(movie.tvdbId) || local?.movieId;
