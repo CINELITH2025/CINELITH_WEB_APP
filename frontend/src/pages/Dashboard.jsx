@@ -2,7 +2,6 @@ import { useEffect, useMemo } from 'react';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import InteractiveActivities from '../components/dashboard/InteractiveActivities';
-import Analytics from '../components/dashboard/Analytics';
 import UnlockGate from '../components/auth/UnlockGate';
 import CinephileScoreCard from '../components/dashboard/CinephileScoreCard';
 import Rankings from '../components/dashboard/Rankings';
@@ -53,7 +52,7 @@ const Dashboard = () => {
           subtitle="Access your entire film history, viewing stats, watch streak, Cinephile Score (0–10), and interactive taste radar charts by logging in."
           features={[
             "Personalized film history & watch log diary tracking",
-            "Cinephile Taste Radar charts across directors, eras, and genres",
+            "Cinephile Score and profile-based taste signals",
             "Interactive daily film quizzes & movie battles",
             "Taste Match recommendations connected to your profile"
           ]}
@@ -85,10 +84,10 @@ const Dashboard = () => {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {/* Top Actor */}
               <div className="bg-white/5 border border-white/10 rounded-2xl p-5 hover:border-[#F5BF26]/30 transition-colors shadow-lg flex flex-col justify-between">
-                <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider block mb-2">Top Actor</span>
+                <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider block mb-2">Favorite Actor</span>
                 <div>
                   <span className="text-base font-extrabold text-white block truncate">{persona.topActor}</span>
-                  <span className="text-[10px] text-gray-500 mt-0.5 block">Most Watched Lead</span>
+                  <span className="text-[10px] text-gray-500 mt-0.5 block">From your selected favorites</span>
                 </div>
               </div>
 
@@ -97,7 +96,7 @@ const Dashboard = () => {
                 <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider block mb-2">Top Director</span>
                 <div>
                   <span className="text-base font-extrabold text-white block truncate">{persona.topDirector}</span>
-                  <span className="text-[10px] text-gray-500 mt-0.5 block">Highly rated director</span>
+                  <span className="text-[10px] text-gray-500 mt-0.5 block">From your favorite titles</span>
                 </div>
               </div>
 
@@ -112,7 +111,7 @@ const Dashboard = () => {
 
               {/* Active Streak */}
               <div className="bg-white/5 border border-white/10 rounded-2xl p-5 hover:border-[#F5BF26]/30 transition-colors shadow-lg flex flex-col justify-between">
-                <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider block mb-2">Login Streak</span>
+                  <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider block mb-2">Activity Streak</span>
                 <div>
                   <span className="text-2xl font-black text-white block">{user?.streak || 0}d</span>
                   <span className="text-[10px] text-gray-500 mt-0.5 block">Consecutive days active</span>
@@ -124,8 +123,6 @@ const Dashboard = () => {
           {/* SECTION 3: INTERACTIVE QUIZZES & BATTLES */}
           <InteractiveActivities />
 
-          {/* SECTION 4: STATS TREND ANALYTICS */}
-          <Analytics />
         </UnlockGate>
       </main>
 

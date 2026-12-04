@@ -57,11 +57,14 @@ router.get("/current", protect, async (req, res, next) => {
   try {
     await ensureActivityIndexes();
     const { quiz, battle } = await getCurrentChallenges();
-    const events = await ActivityEvent.find({ userId: req.user.id, challengeId: { $in: [quiz._id, battle._id] } }).lean();
+    const activeChallenges = [quiz, battle].filter(Boolean);
+    const events = activeChallenges.length
+      ? await ActivityEvent.find({ userId: req.user.id, challengeId: { $in: activeChallenges.map((challenge) => challenge._id) } }).lean()
+      : [];
     const byChallenge = new Map(events.map((event) => [String(event.challengeId), event]));
     res.json({
-      quiz: serializeChallenge(quiz, byChallenge.get(String(quiz._id))),
-      battle: serializeChallenge(battle, byChallenge.get(String(battle._id)))
+      quiz: quiz ? serializeChallenge(quiz, byChallenge.get(String(quiz._id))) : null,
+      battle: battle ? serializeChallenge(battle, byChallenge.get(String(battle._id))) : null
     });
   } catch (error) { next(error); }
 });

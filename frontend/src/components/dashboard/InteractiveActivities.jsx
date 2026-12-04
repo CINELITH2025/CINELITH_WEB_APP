@@ -126,7 +126,7 @@ const InteractiveActivities = () => {
         {challenge.type === "quiz" && challenge.sourceUrl && (
           <a href={challenge.sourceUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-[11px] text-gray-500 underline">Question source</a>
         )}
-      </> : <p className="text-sm text-gray-500">Loading this activity…</p>}
+      </> : <p className="text-sm text-gray-500">{activities === null ? "Loading this activity…" : "No activity is scheduled right now."}</p>}
     </article>
   );
 

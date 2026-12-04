@@ -14,10 +14,10 @@ const MovieSection = ({ title, movies }) => {
       {/* Movie Grid - 5 columns */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6">
         {movies.map((movie, idx) => (
-          <div 
-            key={idx} 
-            className="flex flex-col group cursor-pointer"
-            onClick={() => navigate(`/movie/${movie.id || (idx + 1)}`)}
+          <div
+            key={movie.id || `${movie.title}-${idx}`}
+            className={`flex flex-col group ${movie.id ? "cursor-pointer" : "cursor-default"}`}
+            onClick={() => movie.id && navigate(`/movie/${movie.id}`)}
           >
             <div className="relative aspect-[2/3] rounded-xl overflow-hidden mb-3 bg-white/5 border border-white/10 shadow-xl group-hover:border-[#F5BF26]/40 transition-all duration-300">
               <MoviePoster 

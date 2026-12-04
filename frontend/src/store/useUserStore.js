@@ -4,50 +4,6 @@ import { api, getToken, setToken } from '../lib/api';
 import { mapUser, mapMovie, mapChatMessage, toBackendMovie, toBackendActor } from '../lib/mapUser';
 import { connectSocket, disconnectSocket, getSocket, sendChatMessage } from '../lib/socket';
 
-// Curated movie & TV show data helper to populate onboarding and explore
-export const MOVIE_CATALOG = [
-  { id: 1, title: "Dune: Part Two", year: "2024", genre: "Sci-Fi, Adventure", rating: 8.8, image: "/images/poster_4.jpg", director: "Denis Villeneuve", type: "movie", region: "United States", language: "English", cast: ["Timothée Chalamet", "Zendaya", "Austin Butler", "Florence Pugh"] },
-  { id: 2, title: "Oppenheimer", year: "2023", genre: "Drama, History", rating: 8.9, image: "/images/poster_5.jpg", director: "Christopher Nolan", type: "movie", region: "United States", language: "English", cast: ["Cillian Murphy", "Emily Blunt", "Matt Damon", "Robert Downey Jr."] },
-  { id: 3, title: "La La Land", year: "2016", genre: "Comedy, Drama, Music", rating: 8.0, image: "/images/poster_7.jpg", director: "Damien Chazelle", type: "movie", region: "United States", language: "English", cast: ["Emma Stone", "Ryan Gosling", "John Legend"] },
-  { id: 4, title: "The Shawshank Redemption", year: "1994", genre: "Drama", rating: 9.3, image: "/images/poster_12.jpg", director: "Frank Darabont", type: "movie", region: "United States", language: "English", cast: ["Tim Robbins", "Morgan Freeman", "Bob Gunton"] },
-  { id: 5, title: "The Matrix", year: "1999", genre: "Action, Sci-Fi", rating: 8.7, image: "/images/poster_10.jpg", director: "Lana Wachowski", type: "movie", region: "United States", language: "English", cast: ["Keanu Reeves", "Laurence Fishburne", "Carrie-Anne Moss"] },
-  { id: 6, title: "The Godfather", year: "1972", genre: "Crime, Drama", rating: 9.2, image: "/images/poster_13.jpg", director: "Francis Ford Coppola", type: "movie", region: "United States", language: "English", cast: ["Marlon Brando", "Al Pacino", "James Caan"] },
-  { id: 7, title: "Pulp Fiction", year: "1994", genre: "Crime, Thriller", rating: 8.9, image: "/images/poster_8.jpg", director: "Quentin Tarantino", type: "movie", region: "United States", language: "English", cast: ["John Travolta", "Samuel L. Jackson", "Uma Thurman", "Bruce Willis"] },
-  { id: 8, title: "Gladiator", year: "2000", genre: "Action, Adventure, Drama", rating: 8.5, image: "/images/poster_18.jpg", director: "Ridley Scott", type: "movie", region: "United States", language: "English", cast: ["Russell Crowe", "Joaquin Phoenix", "Connie Nielsen"] },
-  { id: 9, title: "Django Unchained", year: "2012", genre: "Drama, Western", rating: 8.5, image: "/images/poster_19.jpg", director: "Quentin Tarantino", type: "movie", region: "United States", language: "English", cast: ["Jamie Foxx", "Christoph Waltz", "Leonardo DiCaprio"] },
-  { id: 10, title: "Whiplash", year: "2014", genre: "Drama, Music", rating: 8.5, image: "/images/poster_15.jpg", director: "Damien Chazelle", type: "movie", region: "United States", language: "English", cast: ["Miles Teller", "J.K. Simmons", "Paul Reiser"] },
-  { id: 11, title: "Spirited Away", year: "2001", genre: "Animation, Adventure, Family", rating: 8.6, image: "/images/poster_16.jpg", director: "Hayao Miyazaki", type: "movie", region: "Japan", language: "Japanese", cast: ["Rumi Hiiragi", "Miyu Irino", "Mari Natsuki"] },
-  { id: 12, title: "The Dark Knight", year: "2008", genre: "Action, Crime, Thriller", rating: 9.0, image: "/images/poster_3.jpg", director: "Christopher Nolan", type: "movie", region: "United States", language: "English", cast: ["Christian Bale", "Heath Ledger", "Gary Oldman"] },
-  { id: 13, title: "Blade Runner 2049", year: "2017", genre: "Sci-Fi, Thriller", rating: 8.0, image: "/images/poster_14.jpg", director: "Denis Villeneuve", type: "movie", region: "United States", language: "English", cast: ["Ryan Gosling", "Harrison Ford", "Ana de Armas"] },
-  { id: 14, title: "Inception", year: "2010", genre: "Action, Sci-Fi, Adventure", rating: 8.8, image: "/images/poster_2.jpg", director: "Christopher Nolan", type: "movie", region: "United States", language: "English", cast: ["Leonardo DiCaprio", "Joseph Gordon-Levitt", "Elliot Page"] },
-  { id: 15, title: "Interstellar", year: "2014", genre: "Sci-Fi, Drama", rating: 8.7, image: "/images/poster_1.jpg", director: "Christopher Nolan", type: "movie", region: "United States", language: "English", cast: ["Matthew McConaughey", "Anne Hathaway", "Jessica Chastain"] },
-  { id: 16, title: "Parasite", year: "2019", genre: "Thriller, Drama, Comedy", rating: 8.6, image: "/images/poster_11.jpg", director: "Bong Joon Ho", type: "movie", region: "South Korea", language: "Korean", cast: ["Song Kang-ho", "Lee Sun-kyun", "Cho Yeo-jeong"] },
-  { id: 17, title: "Fight Club", year: "1999", genre: "Drama, Thriller", rating: 8.8, image: "/images/poster_9.jpg", director: "David Fincher", type: "movie", region: "United States", language: "English", cast: ["Brad Pitt", "Edward Norton", "Helena Bonham Carter"] },
-  { id: 18, title: "Barbie", year: "2023", genre: "Comedy, Fantasy, Adventure", rating: 7.8, image: "/images/poster_6.jpg", director: "Greta Gerwig", type: "movie", region: "United States", language: "English", cast: ["Margot Robbie", "Ryan Gosling", "America Ferrera"] },
-  { id: 19, title: "Spider-Man: Into the Spider-Verse", year: "2018", genre: "Animation, Action, Sci-Fi", rating: 8.4, image: "/images/poster_17.jpg", director: "Peter Ramsey", type: "movie", region: "United States", language: "English", cast: ["Shameik Moore", "Jake Johnson", "Hailee Steinfeld"] },
-  { id: 20, title: "Your Name.", year: "2016", genre: "Animation, Drama, Fantasy", rating: 8.4, image: "/images/poster_20.jpg", director: "Makoto Shinkai", type: "movie", region: "Japan", language: "Japanese", cast: ["Ryunosuke Kamiki", "Mone Kamishiraishi"] },
-  { id: 21, title: "Inglourious Basterds", year: "2009", genre: "War, Drama, Adventure", rating: 8.3, image: "/images/poster_21.jpg", director: "Quentin Tarantino", type: "movie", region: "United States", language: "English", cast: ["Brad Pitt", "Christoph Waltz", "Michael Fassbender"] },
-  { id: 22, title: "Avatar", year: "2009", genre: "Action, Adventure, Sci-Fi", rating: 7.9, image: "/images/poster_22.jpg", director: "James Cameron", type: "movie", region: "United States", language: "English", cast: ["Sam Worthington", "Zoe Saldana", "Sigourney Weaver"] },
-  { id: 23, title: "Star Wars: A New Hope", year: "1977", genre: "Action, Adventure, Sci-Fi", rating: 8.6, image: "/images/poster_23.jpg", director: "George Lucas", type: "movie", region: "United States", language: "English", cast: ["Mark Hamill", "Harrison Ford", "Carrie Fisher"] },
-  { id: 24, title: "The Lord of the Rings: The Fellowship of the Ring", year: "2001", genre: "Action, Adventure, Drama", rating: 8.8, image: "/images/poster_24.jpg", director: "Peter Jackson", type: "movie", region: "United States", language: "English", cast: ["Elijah Wood", "Ian McKellen", "Viggo Mortensen"] },
-  { id: 25, title: "Forrest Gump", year: "1994", genre: "Drama, Romance", rating: 8.8, image: "/images/poster_25.jpg", director: "Robert Zemeckis", type: "movie", region: "United States", language: "English", cast: ["Tom Hanks", "Robin Wright", "Gary Sinise"] }
-];
-
-export const ACTOR_CATALOG = [
-  { id: 1, name: "Timothée Chalamet", image: "/images/chalamet.jpg", facts: { nationality: "American/French", debut: "2008" } },
-  { id: 2, name: "Zendaya", image: "", facts: { nationality: "American", debut: "2009" } },
-  { id: 3, name: "Austin Butler", image: "", facts: { nationality: "American", debut: "2005" } },
-  { id: 4, name: "Cillian Murphy", image: "", facts: { nationality: "Irish", debut: "1996" } },
-  { id: 5, name: "Emma Stone", image: "", facts: { nationality: "American", debut: "2004" } },
-  { id: 6, name: "Mark Ruffalo", image: "", facts: { nationality: "American", debut: "1989" } },
-  { id: 7, name: "Leonardo DiCaprio", image: "", facts: { nationality: "American", debut: "1989" } },
-  { id: 8, name: "Christian Bale", image: "", facts: { nationality: "British", debut: "1986" } }
-];
-
-export const GENRE_CATALOG = [
-  "Action", "Sci-Fi", "Drama", "Comedy", "Thriller", "Horror", "Romance", "Adventure", "Crime", "Mystery", "History"
-];
-
 const useUserStore = create(
   persist(
     (set, get) => {
@@ -220,35 +176,13 @@ const useUserStore = create(
       },
 
       fetchCatalog: async (params = {}) => {
-        try {
-          const { data } = await api.get("/catalog/movies", { params });
-          if (data && Array.isArray(data.movies)) return data;
-        } catch { /* Use the local catalog when the API is unavailable. */ }
-        let list = params.type === "series" ? [] : [...MOVIE_CATALOG];
-        if (params.q) {
-          const q = params.q.toLowerCase();
-          list = list.filter(m => m.title.toLowerCase().includes(q) || m.genre?.toLowerCase().includes(q));
-        }
-        if (params.genre) {
-          list = list.filter(m => m.genre?.toLowerCase().includes(params.genre.toLowerCase()));
-        }
-        if (params.year) {
-          list = list.filter(m => String(m.year) === String(params.year));
-        }
-        if (params.sort === "alpha") list.sort((a, b) => a.title.localeCompare(b.title));
-        if (params.sort === "year") list.sort((a, b) => Number(b.year) - Number(a.year));
-        if (params.sort === "rating") list.sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
-        return { movies: list, total: list.length };
+        const { data } = await api.get("/catalog/movies", { params });
+        return data;
       },
 
       fetchCatalogFilters: async () => {
-        try {
-          const { data } = await api.get("/catalog/filters");
-          if (data?.genres?.length) return data;
-        } catch { /* Use curated filters when the API is unavailable. */ }
-        const genres = Array.from(new Set(MOVIE_CATALOG.flatMap(m => m.genre?.split(",").map(s => s.trim()) || []))).filter(Boolean);
-        const years = Array.from(new Set(MOVIE_CATALOG.map(m => m.year))).filter(Boolean).sort().reverse();
-        return { genres, years };
+        const { data } = await api.get("/catalog/filters");
+        return data;
       },
 
       searchCatalogPeople: async (query) => {
@@ -262,14 +196,8 @@ const useUserStore = create(
       },
 
       fetchHomeCatalog: async () => {
-        try {
-          const { data } = await api.get("/catalog/home");
-          if (data && (data.trending?.length || data.classics?.length)) return data;
-        } catch { /* Fall through to the recommendation fallback. */ }
-        return {
-          trending: MOVIE_CATALOG.slice(0, 10),
-          classics: MOVIE_CATALOG.slice(10, 20)
-        };
+        const { data } = await api.get("/catalog/home");
+        return data;
       },
 
       fetchCatalogMovie: async (id, source = "") => {

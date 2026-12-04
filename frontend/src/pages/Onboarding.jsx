@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import useUserStore, { ACTOR_CATALOG, GENRE_CATALOG } from '../store/useUserStore';
+import useUserStore from '../store/useUserStore';
 import { Search, Check, Bookmark } from 'lucide-react';
 import Logo from '../components/ui/Logo';
 
@@ -24,9 +24,12 @@ const Onboarding = () => {
   const saveOnboarding = useUserStore((state) => state.saveOnboarding);
   const searchRecommendMovies = useUserStore((state) => state.searchRecommendMovies);
   const searchCatalogPeople = useUserStore((state) => state.searchCatalogPeople);
+  const fetchCatalogFilters = useUserStore((state) => state.fetchCatalogFilters);
   const user = useUserStore((state) => state.user);
   const [catalogMovies, setCatalogMovies] = useState([]);
   const [catalogActors, setCatalogActors] = useState([]);
+  const [catalogGenres, setCatalogGenres] = useState([]);
+  const [genresError, setGenresError] = useState("");
 
   const [currentStep, setCurrentStep] = useState(1);
   const [favoriteMovies, setFavoriteMovies] = useState([]);
@@ -110,14 +113,7 @@ const Onboarding = () => {
     const timer = setTimeout(() => {
       const query = searchQuery.trim();
       if (!query) {
-        Promise.all(ACTOR_CATALOG.map(async (actor) => {
-          const matches = await searchCatalogPeople(actor.name).catch(() => []);
-          const normalized = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-          const exactMatch = matches.find((person) => normalized(person.name) === normalized(actor.name)) || matches.find((person) => normalized(person.name).includes(normalized(actor.name)) || normalized(actor.name).includes(normalized(person.name)));
-          return { ...actor, image: exactMatch?.image || actor.image || "" };
-        })).then((actors) => {
-          if (!cancelled) setCatalogActors(actors);
-        });
+        setCatalogActors([]);
         return;
       }
       searchCatalogPeople(query).then((people) => {
@@ -128,6 +124,23 @@ const Onboarding = () => {
     }, 180);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [currentStep, searchQuery, searchCatalogPeople]);
+
+  useEffect(() => {
+    if (currentStep !== 4) return;
+    let cancelled = false;
+    fetchCatalogFilters().then((filters) => {
+      if (!cancelled) {
+        setCatalogGenres(filters.genres || []);
+        setGenresError("");
+      }
+    }).catch(() => {
+      if (!cancelled) {
+        setCatalogGenres([]);
+        setGenresError("Could not load genres from the catalog. Please try again later.");
+      }
+    });
+    return () => { cancelled = true; };
+  }, [currentStep, fetchCatalogFilters]);
 
   const filteredCatalog = catalogMovies;
 
@@ -430,6 +443,9 @@ const Onboarding = () => {
                 );
               })}
             </div>
+            {filteredActors.length === 0 && (
+              <p className="text-sm text-gray-500">Search for an actor to load matching people from the catalog.</p>
+            )}
 
             <div className="mt-8 flex items-center justify-between border-t border-white/5 pt-6">
               <button
@@ -464,7 +480,7 @@ const Onboarding = () => {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
-              {GENRE_CATALOG.map((genre) => {
+              {catalogGenres.map((genre) => {
                 const isSelected = favoriteGenres.includes(genre);
                 return (
                   <button
@@ -486,6 +502,10 @@ const Onboarding = () => {
                 );
               })}
             </div>
+            {genresError && <p role="alert" className="text-sm text-red-300">{genresError}</p>}
+            {!genresError && catalogGenres.length === 0 && (
+              <p className="text-sm text-gray-500">No genres are available from the catalog right now.</p>
+            )}
 
             <div className="mt-8 flex items-center justify-between border-t border-white/5 pt-6">
               <button

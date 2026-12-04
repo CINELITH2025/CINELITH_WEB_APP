@@ -1,13 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   MessageSquare, Trophy,
   Check, X, ChevronDown, ChevronUp, Loader2, Mail, 
   ShieldCheck, Star, ArrowUpRight, Compass, Activity,
-  ChevronLeft, ChevronRight
 } from 'lucide-react';
-import Cinema3DStage from '../components/ui/Cinema3DStage';
 
 // Custom inline SVG icons since brand icons are not in the installed lucide-react version
 const Instagram = (props) => (
@@ -59,33 +57,7 @@ const COUNTRIES = [
   "Singapore", "United Arab Emirates", "New Zealand", "Ireland", "Other"
 ];
 
-const POSTERS = [
-  { title: "Interstellar", director: "Christopher Nolan", url: "/images/poster_1.jpg" },
-  { title: "Inception", director: "Christopher Nolan", url: "/images/poster_2.jpg" },
-  { title: "The Dark Knight", director: "Christopher Nolan", url: "/images/poster_3.jpg" },
-  { title: "Dune: Part Two", director: "Denis Villeneuve", url: "/images/poster_4.jpg" },
-  { title: "Oppenheimer", director: "Christopher Nolan", url: "/images/poster_5.jpg" },
-  { title: "Barbie", director: "Greta Gerwig", url: "/images/poster_6.jpg" },
-  { title: "La La Land", director: "Damien Chazelle", url: "/images/poster_7.jpg" },
-  { title: "Pulp Fiction", director: "Quentin Tarantino", url: "/images/poster_8.jpg" },
-  { title: "Fight Club", director: "David Fincher", url: "/images/poster_9.jpg" },
-  { title: "The Matrix", director: "Lana Wachowski", url: "/images/poster_10.jpg" },
-  { title: "Parasite", director: "Bong Joon-ho", url: "/images/poster_11.jpg" },
-  { title: "The Shawshank Redemption", director: "Frank Darabont", url: "/images/poster_12.jpg" },
-  { title: "The Godfather", director: "Francis Ford Coppola", url: "/images/poster_13.jpg" },
-  { title: "Blade Runner 2049", director: "Denis Villeneuve", url: "/images/poster_14.jpg" },
-  { title: "Whiplash", director: "Damien Chazelle", url: "/images/poster_15.jpg" },
-  { title: "Spirited Away", director: "Hayao Miyazaki", url: "/images/poster_16.jpg" },
-  { title: "Spider-Man: Into the Spider-Verse", director: "Peter Ramsey", url: "/images/poster_17.jpg" },
-  { title: "Gladiator", director: "Ridley Scott", url: "/images/poster_18.jpg" },
-  { title: "Django Unchained", director: "Quentin Tarantino", url: "/images/poster_19.jpg" },
-  { title: "Your Name.", director: "Makoto Shinkai", url: "/images/poster_20.jpg" },
-  { title: "Inglourious Basterds", director: "Quentin Tarantino", url: "/images/poster_21.jpg" },
-  { title: "Avatar", director: "James Cameron", url: "/images/poster_22.jpg" },
-  { title: "Star Wars: A New Hope", director: "George Lucas", url: "/images/poster_23.jpg" },
-  { title: "The Lord of the Rings: The Fellowship of the Ring", director: "Peter Jackson", url: "/images/poster_24.jpg" },
-  { title: "Forrest Gump", director: "Robert Zemeckis", url: "/images/poster_25.jpg" }
-];
+
 
 const Landing = () => {
   const [searchParams] = useSearchParams();
@@ -94,7 +66,6 @@ const Landing = () => {
   const [formData, setFormData] = useState({ name: '', email: '', country: '', favoriteMovie: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [waitlistCount, setWaitlistCount] = useState(384);
   const [userQueueNum, setUserQueueNum] = useState(null);
   const [memberPassId, setMemberPassId] = useState('');
 
@@ -106,33 +77,10 @@ const Landing = () => {
   // FAQ states
   const [openFaq, setOpenFaq] = useState(null);
 
-  // Autoplay for movie posters carousel
-  const [activePosterIndex, setActivePosterIndex] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setActivePosterIndex((prev) => (prev + 1) % 25);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, []);
-
-  // Preview tab state
-  const [activePreviewTab, setActivePreviewTab] = useState('Home Page');
-
   // Policy Modal state ('privacy' | 'terms' | null)
   const [activePolicyModal, setActivePolicyModal] = useState(() =>
     ['privacy', 'terms'].includes(requestedPolicy) ? requestedPolicy : null
   );
-
-  // Fetch waitlist count on mount
-  useEffect(() => {
-    const fetchCount = async () => {
-      const { ok, data } = await safeFetchJson(`${API_URL}/waitlist/count`);
-      if (ok && data?.count) {
-        setWaitlistCount(data.count);
-      }
-    };
-    fetchCount();
-  }, []);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -199,7 +147,6 @@ const Landing = () => {
       setMemberPassId(data.data.passId);
     }
     setUserQueueNum(data.data.queueNum);
-    setWaitlistCount(prev => prev + 1);
     setOtpStep('success');
     setLoading(false);
   };
@@ -216,14 +163,7 @@ const Landing = () => {
     }
   };
 
-  // Mock previews for Product Preview section
-  const previewTabs = [
-    { id: 'Home Page', label: 'Home Page' },
-    { id: 'Movie Detail Page', label: 'Movie Detail Page' },
-    { id: 'Actor Profile', label: 'Actor Profile' },
-    { id: 'Dashboard', label: 'Dashboard' },
-    { id: 'Community Discussions', label: 'Discussions' }
-  ];
+
 
   return (
     <div className="min-h-screen bg-[#090909] text-white overflow-x-hidden font-sans relative">
@@ -246,7 +186,6 @@ const Landing = () => {
           {/* Links */}
           <div className="hidden md:flex items-center gap-8 text-sm font-medium text-[#B5B5B5]">
             <button onClick={() => scrollToSection('about')} className="hover:text-white transition-colors cursor-pointer">About</button>
-            <button onClick={() => scrollToSection('preview')} className="hover:text-white transition-colors cursor-pointer">Preview</button>
             <button onClick={() => scrollToSection('roadmap')} className="hover:text-white transition-colors cursor-pointer">Roadmap</button>
             <button onClick={() => scrollToSection('community')} className="hover:text-white transition-colors cursor-pointer">Community</button>
             <button onClick={() => scrollToSection('faq')} className="hover:text-white transition-colors cursor-pointer">FAQ</button>
@@ -308,186 +247,6 @@ const Landing = () => {
             </button>
           </motion.div>
         </div>
-
-        {/* Widescreen Dashboard Mockup Container */}
-        <motion.div 
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.45 }}
-          className="w-full max-w-5xl mt-16 border border-white/[0.08] bg-[#0c0c0c]/90 rounded-2xl overflow-hidden shadow-[0_25px_60px_rgba(0,0,0,0.9)] backdrop-blur-md relative"
-        >
-          {/* Top Widescreen Title Bar */}
-          <div className="bg-[#111111]/80 border-b border-white/[0.06] px-4 py-3 flex items-center justify-between">
-            <div className="flex gap-2">
-              <span className="w-3 h-3 rounded-full bg-white/[0.1]" />
-              <span className="w-3 h-3 rounded-full bg-white/[0.1]" />
-              <span className="w-3 h-3 rounded-full bg-white/[0.1]" />
-            </div>
-            {/* Center Icons Menu */}
-            <div className="flex items-center gap-6 text-[#B5B5B5]">
-              <div className="w-4 h-4 bg-white/[0.4] rounded-sm animate-pulse" />
-              <div className="w-4 h-4 bg-white/[0.15] rounded-sm" />
-              <div className="w-4 h-4 bg-white/[0.15] rounded-sm" />
-              <div className="w-4 h-4 bg-white/[0.15] rounded-sm" />
-              <div className="w-4 h-4 bg-white/[0.15] rounded-sm" />
-              <div className="w-4 h-4 bg-white/[0.15] rounded-sm" />
-            </div>
-            {/* User Profile */}
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-ping" />
-              <div className="w-6 h-6 rounded-full bg-[#F5BF26] text-black font-black text-[9px] flex items-center justify-center">VA</div>
-            </div>
-          </div>
-
-          {/* Grid Panel Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 p-6 md:p-8 min-h-[360px] items-center">
-            
-            {/* Widescreen Overlapping Movie Posters Carousel */}
-            <div className="lg:col-span-8 flex justify-center items-center relative min-h-[320px]">
-              
-              {/* Overlapping Poster Stack with Slidable Controls */}
-              <div className="relative w-full max-w-xl h-[320px] flex items-center justify-center overflow-hidden group/carousel">
-                
-                {/* Left Arrow */}
-                <button 
-                  type="button"
-                  onClick={() => setActivePosterIndex((prev) => (prev - 1 + 25) % 25)}
-                  className="absolute left-2 z-40 bg-black/60 hover:bg-black/80 text-white p-2 rounded-full border border-white/10 transition-all hover:scale-110 cursor-pointer opacity-0 group-hover/carousel:opacity-100 duration-300 focus:outline-none"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-
-                {/* Posters Wrapper */}
-                <div className="flex items-center justify-center relative w-full h-full">
-                  {POSTERS.map((poster, idx) => {
-                    let offset = idx - activePosterIndex;
-                    if (offset < -12) offset += 25;
-                    if (offset > 12) offset -= 25;
-
-                    const isVisible = offset >= -2 && offset <= 2;
-                    if (!isVisible) return null;
-
-                    let transformClass = "";
-                    let borderClass = "border-white/10";
-                    let shadowClass = "shadow-2xl";
-
-                    if (offset === 0) {
-                      transformClass = "translate-x-0 rotate-0 z-30 opacity-100 scale-100 pointer-events-auto";
-                      borderClass = "border-[#F5BF26] border-2";
-                      shadowClass = "shadow-[0_0_40px_rgba(245,191,38,0.25)]";
-                    } else if (offset === -1) {
-                      transformClass = "-translate-x-20 md:-translate-x-28 -rotate-6 z-20 opacity-75 scale-90 pointer-events-auto";
-                    } else if (offset === 1) {
-                      transformClass = "translate-x-20 md:translate-x-28 rotate-6 z-20 opacity-75 scale-90 pointer-events-auto";
-                    } else if (offset === -2) {
-                      transformClass = "-translate-x-36 md:-translate-x-52 -rotate-12 z-10 opacity-30 scale-80 pointer-events-auto";
-                    } else if (offset === 2) {
-                      transformClass = "translate-x-36 md:translate-x-52 rotate-12 z-10 opacity-30 scale-80 pointer-events-auto";
-                    }
-
-                    return (
-                      <div
-                        key={idx}
-                        onClick={() => setActivePosterIndex(idx)}
-                        className={`absolute w-36 md:w-44 aspect-[2/3] bg-neutral-900 border rounded-xl overflow-hidden cursor-pointer transition-all duration-500 ease-out select-none ${transformClass} ${borderClass} ${shadowClass}`}
-                      >
-                        <img 
-                          src={poster.url} 
-                          alt={poster.title} 
-                          className="w-full h-full object-cover pointer-events-none"
-                          loading="lazy"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent flex flex-col justify-end p-3 text-left">
-                          {offset === 0 ? (
-                            <>
-                              <span className="text-[#F5BF26] text-[9px] font-black tracking-widest uppercase">NOW PREVIEWING</span>
-                              <h5 className="text-xs md:text-sm font-black text-white leading-tight mt-0.5 truncate">{poster.title}</h5>
-                              <span className="text-[9px] text-[#B5B5B5] truncate mt-0.5">Directed by {poster.director}</span>
-                            </>
-                          ) : (
-                            <span className="text-[10px] font-bold tracking-tight text-white/70 truncate">{poster.title}</span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Right Arrow */}
-                <button 
-                  type="button"
-                  onClick={() => setActivePosterIndex((prev) => (prev + 1) % 25)}
-                  className="absolute right-2 z-40 bg-black/60 hover:bg-black/80 text-white p-2 rounded-full border border-white/10 transition-all hover:scale-110 cursor-pointer opacity-0 group-hover/carousel:opacity-100 duration-300 focus:outline-none"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-
-              </div>
-
-            </div>
-
-            {/* Dashboard Visual Analytics */}
-            <div className="lg:col-span-4 space-y-6 text-left border-l border-white/[0.06] pl-0 lg:pl-8">
-              
-              {/* Custom Wave/Frequency Graph */}
-              <div className="space-y-2">
-                <span className="text-[10px] font-bold text-[#B5B5B5] uppercase tracking-wider block">Rating Frequency</span>
-                <div className="bg-[#151515] p-3 rounded-xl border border-white/[0.04]">
-                  <svg viewBox="0 0 200 80" className="w-full h-16 text-[#F5BF26]">
-                    <path d="M0,50 Q25,20 50,55 T100,20 T150,60 T200,30" fill="none" stroke="currentColor" strokeWidth="2.5" />
-                    <path d="M0,50 Q25,20 50,55 T100,20 T150,60 T200,30 L200,80 L0,80 Z" fill="url(#wave-gradient)" opacity="0.1" />
-                    <defs>
-                      <linearGradient id="wave-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#F5BF26" />
-                        <stop offset="100%" stopColor="#F5BF26" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                  </svg>
-                </div>
-              </div>
-
-              {/* Spider/Radar Taste Profiles */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-[#151515] p-3 rounded-xl border border-white/[0.04] flex flex-col items-center">
-                  <span className="text-[9px] font-bold text-[#B5B5B5] uppercase tracking-wider mb-2">Taste Radar</span>
-                  <svg viewBox="0 0 100 100" className="w-12 h-12 text-[#F5BF26]">
-                    <polygon points="50,10 90,40 75,90 25,90 10,40" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1.5" />
-                    <polygon points="50,25 80,45 65,75 35,75 22,48" fill="rgba(245,191,38, 0.2)" stroke="currentColor" strokeWidth="2" />
-                  </svg>
-                </div>
-                <div className="bg-[#151515] p-3 rounded-xl border border-white/[0.04] flex flex-col items-center">
-                  <span className="text-[9px] font-bold text-[#B5B5B5] uppercase tracking-wider mb-2">Era breakdown</span>
-                  <svg viewBox="0 0 100 100" className="w-12 h-12 text-[#F5BF26]">
-                    <polygon points="50,10 90,40 75,90 25,90 10,40" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1.5" />
-                    <polygon points="50,35 70,50 60,65 40,65 30,50" fill="rgba(245,191,38, 0.2)" stroke="currentColor" strokeWidth="2" />
-                  </svg>
-                </div>
-              </div>
-
-              {/* Recent Active Users */}
-              <div className="space-y-2">
-                <span className="text-[10px] font-bold text-[#B5B5B5] uppercase tracking-wider block">Recent Discussions</span>
-                <div className="space-y-2">
-                  {[
-                    { name: 'Dave', text: 'Nolan does it again.', level: 'Lv.4' },
-                    { name: 'Sarah', text: 'Loved the cinematography!', level: 'Lv.9' }
-                  ].map((user, idx) => (
-                    <div key={idx} className="flex items-center justify-between text-xs bg-[#151515] px-3 py-2 rounded-lg border border-white/[0.04]">
-                      <div className="flex items-center gap-2">
-                        <div className="w-5 h-5 rounded-full bg-neutral-700 text-[8px] font-bold flex items-center justify-center text-white">{user.name[0]}</div>
-                        <span className="font-bold text-white/90">{user.name}</span>
-                        <span className="text-[9px] text-[#B5B5B5] truncate max-w-[120px]">"{user.text}"</span>
-                      </div>
-                      <span className="text-[8px] bg-[#F5BF26]/10 text-[#F5BF26] px-1.5 py-0.5 rounded font-black">{user.level}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-        </motion.div>
 
       </section>
 
@@ -619,9 +378,9 @@ const Landing = () => {
               <Trophy className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-2xl font-extrabold text-white mb-2 tracking-tight">Taste Analytics</h4>
+              <h4 className="text-2xl font-extrabold text-white mb-2 tracking-tight">Taste Profile</h4>
               <p className="text-sm text-[#B5B5B5] leading-relaxed font-medium">
-                Deep dive into your viewing habits with beautiful, insightful charts.
+                Build a profile from the titles, ratings, and preferences you choose to save.
               </p>
             </div>
           </div>
@@ -637,256 +396,6 @@ const Landing = () => {
                 Engage in nuanced conversations. Form clubs based on directors, genres, or eras.
               </p>
             </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* D2. DYNAMIC 3D CINEMA STAGE */}
-      <section className="py-12 px-4 md:px-8 max-w-7xl mx-auto relative z-10">
-        <Cinema3DStage />
-      </section>
-
-      {/* E. PRODUCT PREVIEW */}
-      <section id="preview" className="py-24 bg-[#111111] border-y border-white/[0.04] relative z-10 px-4 md:px-8">
-        <div className="max-w-7xl mx-auto space-y-12">
-          
-          <div className="text-center space-y-4">
-            <h2 className="text-xs uppercase tracking-widest text-[#F5BF26] font-bold">Product Preview</h2>
-            <h3 className="text-3xl md:text-5xl font-extrabold tracking-tight">
-              A Glimpse Inside the Theatre
-            </h3>
-            <p className="text-[#B5B5B5] max-w-xl mx-auto text-sm md:text-base">
-              Only showing a preview of what's to come. We do not reveal every secret interaction just yet.
-            </p>
-          </div>
-
-          {/* Tab Selection */}
-          <div className="flex flex-wrap items-center justify-center gap-2 max-w-3xl mx-auto bg-[#090909] p-1.5 border border-white/[0.05] rounded-2xl">
-            {previewTabs.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActivePreviewTab(tab.id)}
-                className={`px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold transition-all duration-300 cursor-pointer ${
-                  activePreviewTab === tab.id 
-                    ? 'bg-[#F5BF26] text-black shadow-md' 
-                    : 'text-[#B5B5B5] hover:text-white'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Simulator Box */}
-          <div className="max-w-5xl mx-auto bg-[#090909] border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl">
-            
-            {/* macOS Browser Header */}
-            <div className="bg-[#111111] border-b border-white/[0.06] px-4 py-3 flex items-center justify-between">
-              <div className="flex gap-2">
-                <span className="w-3 h-3 rounded-full bg-red-500/80" />
-                <span className="w-3 h-3 rounded-full bg-yellow-500/80" />
-                <span className="w-3 h-3 rounded-full bg-green-500/80" />
-              </div>
-              <div className="bg-white/[0.04] border border-white/[0.05] rounded-full px-8 py-1 text-[11px] text-[#B5B5B5] w-72 text-center select-none truncate">
-                cinelith.com/app/{activePreviewTab.toLowerCase().replace(/\s+/g, '-')}
-              </div>
-              <div className="w-12" /> {/* spacer */}
-            </div>
-
-            {/* Sim Content Area */}
-            <div className="p-6 md:p-8 min-h-[420px] flex items-center justify-center bg-[#090909] relative">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activePreviewTab}
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                  transition={{ duration: 0.3 }}
-                  className="w-full"
-                >
-                  {/* HOME PAGE PREVIEW */}
-                  {activePreviewTab === 'Home Page' && (
-                    <div className="space-y-6">
-                      <div className="flex items-center justify-between border-b border-white/[0.05] pb-4">
-                        <h4 className="font-extrabold text-lg text-white flex items-center gap-2">
-                          <Compass className="w-5 h-5 text-[#F5BF26]" /> Discover Cinema
-                        </h4>
-                        <span className="text-xs text-[#B5B5B5]">Showing 28,491 movies</span>
-                      </div>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        {[
-                          { title: 'Interstellar', year: '2014', rating: '9.2', genre: 'Sci-Fi', poster: '/images/interstellar.jpg' },
-                          { title: 'Inception', year: '2010', rating: '8.8', genre: 'Action', poster: '/images/inception.jpg' },
-                          { title: 'Pulp Fiction', year: '1994', rating: '8.9', genre: 'Crime', poster: '/images/pulpfiction.jpg' },
-                          { title: 'Parasite', year: '2019', rating: '8.6', genre: 'Thriller', poster: '/images/parasite.jpg' }
-                        ].map((m, idx) => (
-                          <div key={idx} className="bg-[#1A1A1A] border border-white/[0.05] rounded-xl overflow-hidden group hover:border-[#F5BF26]/40 transition-all p-3">
-                            <div className="w-full aspect-[2/3] bg-neutral-900 border border-white/5 rounded-lg mb-3 overflow-hidden">
-                              <img src={m.poster} alt={m.title} className="w-full h-full object-cover" />
-                            </div>
-                            <div className="flex items-center justify-between text-[11px] text-[#B5B5B5] mb-1">
-                              <span>{m.genre}</span>
-                              <span className="text-[#F5BF26]">★ {m.rating}</span>
-                            </div>
-                            <h5 className="font-bold text-xs text-white truncate">{m.title}</h5>
-                            <span className="text-[10px] text-[#B5B5B5]">{m.year}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* MOVIE DETAIL PAGE PREVIEW */}
-                      {activePreviewTab === 'Movie Detail Page' && (
-                        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 text-left">
-                          <div className="md:col-span-4 aspect-[2/3] bg-neutral-900 border border-white/[0.05] rounded-2xl overflow-hidden shadow-lg">
-                            <img src="/images/interstellar.jpg" alt="Interstellar" className="w-full h-full object-cover" />
-                          </div>
-                          <div className="md:col-span-8 space-y-4">
-                            <div className="flex items-center gap-2">
-                              <span className="bg-[#F5BF26]/10 text-[#F5BF26] text-[10px] px-2 py-0.5 rounded font-bold">Sci-Fi</span>
-                              <span className="text-xs text-[#B5B5B5]">2014 • 2h 49m</span>
-                            </div>
-                            <h4 className="text-2xl font-black">Interstellar</h4>
-                            <p className="text-xs text-[#B5B5B5] leading-relaxed">
-                              A team of explorers travel through a wormhole in space in an attempt to ensure humanity's survival.
-                            </p>
-                            
-                            <div className="border-t border-b border-white/[0.05] py-3 flex gap-6 text-center">
-                              <div>
-                                <span className="text-xs text-[#B5B5B5] block">Average Rating</span>
-                                <span className="text-lg font-bold text-[#F5BF26]">★ 9.2</span>
-                              </div>
-                              <div>
-                                <span className="text-xs text-[#B5B5B5] block">Your Rating</span>
-                                <span className="text-lg font-bold text-purple-400">★ 10.0</span>
-                              </div>
-                            </div>
-
-                            <div>
-                              <h5 className="text-xs font-bold text-white mb-2">Popular Discussion Thread</h5>
-                              <div className="bg-[#1A1A1A] p-3 rounded-xl border border-white/[0.04] text-xs">
-                                <span className="font-bold text-[#F5BF26]">@nolan_fanatic:</span> "The library scene still brings tears. Best space odyssey ever."
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* ACTOR PROFILE PREVIEW */}
-                      {activePreviewTab === 'Actor Profile' && (
-                        <div className="space-y-6 text-left">
-                          <div className="flex items-center gap-6">
-                            <div className="w-20 h-20 rounded-full bg-neutral-900 border border-white/10 flex-shrink-0 overflow-hidden shadow-lg">
-                              <img src="/images/chalamet.jpg" alt="Timothée Chalamet" className="w-full h-full object-cover" />
-                            </div>
-                            <div>
-                              <h4 className="text-xl font-bold">Timothée Chalamet</h4>
-                              <p className="text-xs text-[#B5B5B5]">Actor • 29 years old • USA</p>
-                              <div className="flex gap-2 mt-2">
-                                <span className="text-[10px] bg-white/[0.04] border border-white/[0.05] text-[#B5B5B5] px-2 py-0.5 rounded">Dune</span>
-                                <span className="text-[10px] bg-white/[0.04] border border-white/[0.05] text-[#B5B5B5] px-2 py-0.5 rounded">Interstellar</span>
-                                <span className="text-[10px] bg-white/[0.04] border border-white/[0.05] text-[#B5B5B5] px-2 py-0.5 rounded">Wonka</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="space-y-2">
-                            <h5 className="text-xs font-bold uppercase tracking-wider text-[#B5B5B5]">Filmography Performance</h5>
-                            <div className="grid grid-cols-3 gap-4">
-                              <div className="bg-[#1A1A1A] border border-white/[0.04] p-3 rounded-xl text-center">
-                                <span className="text-xs text-[#B5B5B5] block">Dune: Part Two</span>
-                                <span className="text-sm font-bold text-[#F5BF26]">★ 9.4</span>
-                              </div>
-                              <div className="bg-[#1A1A1A] border border-white/[0.04] p-3 rounded-xl text-center">
-                                <span className="text-xs text-[#B5B5B5] block">Call Me By Your Name</span>
-                                <span className="text-sm font-bold text-[#F5BF26]">★ 8.8</span>
-                              </div>
-                              <div className="bg-[#1A1A1A] border border-white/[0.04] p-3 rounded-xl text-center">
-                                <span className="text-xs text-[#B5B5B5] block">Little Women</span>
-                                <span className="text-sm font-bold text-[#F5BF26]">★ 8.4</span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* DASHBOARD PREVIEW */}
-                      {activePreviewTab === 'Dashboard' && (
-                        <div className="space-y-6 text-left">
-                          <div className="flex justify-between items-center">
-                            <h4 className="font-bold text-sm uppercase tracking-wider text-[#B5B5B5] flex items-center gap-1.5">
-                              <Activity className="w-4 h-4 text-[#F5BF26]" /> Your Cinematic Identity
-                            </h4>
-                            <span className="text-xs text-green-500 font-semibold">+4 watched this week</span>
-                          </div>
-                          
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div className="bg-[#1A1A1A] border border-white/[0.04] p-4 rounded-xl space-y-3">
-                              <span className="text-xs font-semibold text-[#B5B5B5]">Director Preference</span>
-                              <div className="space-y-2 text-xs">
-                                <div className="flex justify-between"><span>C. Nolan</span> <span className="font-bold">38%</span></div>
-                                <div className="w-full h-1 bg-white/[0.05] rounded-full"><div className="bg-[#F5BF26] w-[38%] h-full rounded-full" /></div>
-                                <div className="flex justify-between"><span>D. Villeneuve</span> <span className="font-bold">24%</span></div>
-                                <div className="w-full h-1 bg-white/[0.05] rounded-full"><div className="bg-[#F5BF26] w-[24%] h-full rounded-full" /></div>
-                              </div>
-                            </div>
-
-                            <div className="bg-[#1A1A1A] border border-white/[0.04] p-4 rounded-xl space-y-3">
-                              <span className="text-xs font-semibold text-[#B5B5B5]">Era Distribution</span>
-                              <div className="space-y-2 text-xs">
-                                <div className="flex justify-between"><span>2010s</span> <span className="font-bold">42%</span></div>
-                                <div className="w-full h-1 bg-white/[0.05] rounded-full"><div className="bg-[#F5BF26] w-[42%] h-full rounded-full" /></div>
-                                <div className="flex justify-between"><span>1990s</span> <span className="font-bold">28%</span></div>
-                                <div className="w-full h-1 bg-white/[0.05] rounded-full"><div className="bg-[#F5BF26] w-[28%] h-full rounded-full" /></div>
-                              </div>
-                            </div>
-
-                            <div className="bg-[#1A1A1A] border border-white/[0.04] p-4 rounded-xl flex flex-col justify-between">
-                              <div>
-                                <span className="text-xs font-semibold text-[#B5B5B5] block">Taste Alignment</span>
-                                <span className="text-2xl font-black text-[#F5BF26]">Cinephile Elite</span>
-                              </div>
-                              <p className="text-[10px] text-[#B5B5B5] mt-2">Your tastes match closely with Criterion Collection curators.</p>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* DISCUSSIONS PREVIEW */}
-                      {activePreviewTab === 'Community Discussions' && (
-                        <div className="space-y-4 text-left">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-[#B5B5B5] uppercase">Discussing: Interstellar (2014)</span>
-                            <span className="text-[11px] bg-red-500/10 text-red-400 px-2 py-0.5 rounded font-bold flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" /> Spoilers Allowed
-                            </span>
-                          </div>
-                          
-                          <div className="space-y-3 max-h-[250px] overflow-y-auto">
-                            <div className="p-3 bg-[#1A1A1A] border border-white/[0.04] rounded-xl text-xs space-y-1">
-                              <div className="flex justify-between font-bold text-[#F5BF26]">
-                                <span>@tars_assistant</span>
-                                <span className="text-[#B5B5B5] font-normal text-[10px]">2h ago</span>
-                              </div>
-                              <p className="text-white">Did anyone else realize Cooper’s watch ticked in Morse code matching the gravity equations?</p>
-                            </div>
-                            <div className="p-3 bg-[#1A1A1A] border border-white/[0.04] rounded-xl text-xs space-y-1 ml-6">
-                              <div className="flex justify-between font-bold text-white">
-                                <span>@nolan_fanatic</span>
-                                <span className="text-[#B5B5B5] font-normal text-[10px]">1h ago</span>
-                              </div>
-                              <p className="text-white">Yes! The watch itself is a Hamilton custom. Such a neat detail that links the beginning and ending.</p>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
           </div>
 
         </div>
@@ -1149,15 +658,6 @@ const Landing = () => {
                     </div>
                   </form>
 
-                  {/* Waitlist count proof */}
-                  <div className="flex items-center justify-center gap-3 pt-6 text-xs text-[#B5B5B5]">
-                    <div className="flex -space-x-2">
-                      <div className="w-6 h-6 rounded-full bg-neutral-700 border-2 border-[#090909] flex items-center justify-center text-[9px] font-bold">JD</div>
-                      <div className="w-6 h-6 rounded-full bg-neutral-600 border-2 border-[#090909] flex items-center justify-center text-[9px] font-bold">AM</div>
-                      <div className="w-6 h-6 rounded-full bg-[#F5BF26]/80 border-2 border-[#090909] flex items-center justify-center text-[9px] font-black text-black">CL</div>
-                    </div>
-                    <span>Join <b className="text-[#F5BF26] font-extrabold">{waitlistCount}+</b> cinephiles waiting in line</span>
-                  </div>
                 </motion.div>
               )}
 
@@ -1267,7 +767,7 @@ const Landing = () => {
                     <div className="space-y-3 border-y border-white/10 py-4 mb-4">
                       <div className="flex justify-between items-center text-xs">
                         <span className="text-gray-400">Member Name:</span>
-                        <span className="font-extrabold text-white">{formData.name || 'Cinephile'}</span>
+                        <span className="font-extrabold text-white">{formData.name}</span>
                       </div>
 
                       <div className="flex justify-between items-center text-xs">
@@ -1275,30 +775,12 @@ const Landing = () => {
                         <span className="font-bold text-gray-200">{formData.email}</span>
                       </div>
 
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="text-gray-400">Country:</span>
-                        <span className="font-bold text-gray-200">{formData.country || 'Global'}</span>
-                      </div>
-
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="text-gray-400">Favorite Film:</span>
-                        <span className="font-bold text-[#F5BF26]">{formData.favoriteMovie || 'Interstellar'}</span>
-                      </div>
-
-                      <div className="flex justify-between items-center text-xs pt-1">
-                        <span className="text-gray-400">Founding ID:</span>
-                        <code className="bg-[#F5BF26]/10 text-[#F5BF26] px-2 py-0.5 rounded font-mono font-bold text-xs border border-[#F5BF26]/20">
-                          {memberPassId || `CINELITH-${userQueueNum || 385}`}
-                        </code>
-                      </div>
+                      {formData.country && <div className="flex justify-between items-center text-xs"><span className="text-gray-400">Country:</span><span className="font-bold text-gray-200">{formData.country}</span></div>}
+                      {formData.favoriteMovie && <div className="flex justify-between items-center text-xs"><span className="text-gray-400">Favorite Film:</span><span className="font-bold text-[#F5BF26]">{formData.favoriteMovie}</span></div>}
+                      {memberPassId && <div className="flex justify-between items-center text-xs pt-1"><span className="text-gray-400">Founding ID:</span><code className="bg-[#F5BF26]/10 text-[#F5BF26] px-2 py-0.5 rounded font-mono font-bold text-xs border border-[#F5BF26]/20">{memberPassId}</code></div>}
                     </div>
 
-                    <div className="flex items-center justify-center pt-2">
-                      <div className="text-center">
-                        <span className="text-[9px] text-gray-400 uppercase tracking-wider block">Queue Position</span>
-                        <span className="text-3xl font-black text-[#F5BF26]">#{userQueueNum || 385}</span>
-                      </div>
-                    </div>
+                    {userQueueNum != null && <div className="flex items-center justify-center pt-2"><div className="text-center"><span className="text-[9px] text-gray-400 uppercase tracking-wider block">Queue Position</span><span className="text-3xl font-black text-[#F5BF26]">#{userQueueNum}</span></div></div>}
                   </div>
 
                   <p className="text-xs text-gray-400 max-w-sm mx-auto">
@@ -1503,7 +985,7 @@ const Landing = () => {
                 <div className="space-y-3 text-xs md:text-sm text-gray-300 leading-relaxed font-medium">
                   <p>Welcome to <b>CINELITH</b>. By accessing our pre-launch portal, you agree to these Terms & Conditions.</p>
                   <h4 className="font-bold text-white text-sm pt-2">1. Early Access & Founding Member Perks</h4>
-                  <p>Founding Member passes (e.g. CINELITH-385) are non-transferable and grant priority access during closed beta testing waves.</p>
+                  <p>Founding Member passes are non-transferable and grant priority access during closed beta testing waves.</p>
                   <h4 className="font-bold text-white text-sm pt-2">2. Community Guidelines</h4>
                   <p>CINELITH promotes constructive film analysis. Harassment, spam, or intentional spoiler posting outside designated spoiler threads will result in pass revocation.</p>
                   <h4 className="font-bold text-white text-sm pt-2">3. Modifications</h4>

@@ -208,8 +208,11 @@ router.post("/verify-otp", async (req, res) => {
 
     while (!isSaved && attempts < 5) {
       attempts++;
-      const verifiedCount = await Waitlist.countDocuments({ isVerified: true });
-      const userQueueNum = verifiedCount + 385 + (attempts - 1);
+      const lastQueuedEntry = await Waitlist.findOne({ queuePosition: { $exists: true } })
+        .sort({ queuePosition: -1 })
+        .select("queuePosition")
+        .lean();
+      const userQueueNum = (lastQueuedEntry?.queuePosition || 0) + attempts;
       const passId = `CINELITH-${userQueueNum}`;
 
       entry.passId = passId;
@@ -288,12 +291,12 @@ router.get("/count", async (req, res) => {
       await connectDB();
     }
     if (mongoose.connection.readyState !== 1) {
-      return res.json({ count: 428, fallback: true });
+      return res.status(503).json({ message: "Waitlist count is temporarily unavailable" });
     }
-    const count = await Waitlist.countDocuments();
-    return res.json({ count: count + 384 });
+    const count = await Waitlist.countDocuments({ isVerified: true });
+    return res.json({ count });
   } catch (error) {
-    return res.json({ count: 428, fallback: true });
+    return res.status(503).json({ message: "Waitlist count is temporarily unavailable" });
   }
 });
 
