@@ -502,8 +502,8 @@ const useUserStore = create(
           title: title || String(movieId),
           type: "movie",
           content: commentText
-        }).catch(() => null);
-        await get().fetchMe();
+        });
+        await get().fetchMe().catch(() => null);
       }
     };
     },

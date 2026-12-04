@@ -9,6 +9,11 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
   const [newCommentText, setNewCommentText] = useState("");
   const [replyTo, setReplyTo] = useState(null);
   const [replyText, setReplyText] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [replying, setReplying] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [likingIds, setLikingIds] = useState(() => new Set());
 
   const isAuthenticated = useUserStore((state) => state.isAuthenticated);
   const user = useUserStore((state) => state.user);
@@ -22,19 +27,31 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
   };
 
   const handlePostComment = async () => {
-    if (!newCommentText.trim() || !isAuthenticated) return;
+    if (!newCommentText.trim() || !isAuthenticated || posting) return;
+    const text = newCommentText.trim();
+    setPosting(true);
+    setError("");
+    setNotice("");
     try {
-      const saved = await postMovieComment(movieId, newCommentText.trim());
+      const saved = await postMovieComment(movieId, text);
       publish([{ ...saved, replies: [] }, ...comments]);
       setNewCommentText("");
-      addReviewPoints(movieId, newCommentText.trim(), movieTitle);
+      try {
+        await addReviewPoints(movieId, text, movieTitle);
+      } catch {
+        setNotice("Your review was posted, but could not be added to My Reviews. Please refresh your profile later.");
+      }
     } catch (err) {
-      console.error(err);
+      setError(err.response?.data?.message || "Could not post your review. Please try again.");
+    } finally {
+      setPosting(false);
     }
   };
 
   const handleReply = async (parent) => {
-    if (!replyText.trim() || !isAuthenticated) return;
+    if (!replyText.trim() || !isAuthenticated || replying) return;
+    setReplying(true);
+    setError("");
     try {
       const saved = await postMovieComment(movieId, replyText.trim(), parent.id);
       publish(
@@ -47,7 +64,9 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
       setReplyText("");
       setReplyTo(null);
     } catch (err) {
-      console.error(err);
+      setError(err.response?.data?.message || "Could not post your reply. Please try again.");
+    } finally {
+      setReplying(false);
     }
   };
 
@@ -66,7 +85,10 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
   };
 
   const handleLike = async (comment) => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || likingIds.has(String(comment.id))) return;
+    const original = { likes: comment.likes || 0, likedBy: comment.likedBy || [] };
+    const key = String(comment.id);
+    setLikingIds((ids) => new Set(ids).add(key));
     const me = String(user._id);
     const likedBy = comment.likedBy || [];
     const liked = likedBy.includes(me);
@@ -78,7 +100,14 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
       const saved = await likeMovieComment(movieId, comment.id);
       patchComment(comment.id, saved);
     } catch (err) {
-      console.error(err);
+      patchComment(comment.id, original);
+      setError(err.response?.data?.message || "Could not update that like. Please try again.");
+    } finally {
+      setLikingIds((ids) => {
+        const next = new Set(ids);
+        next.delete(key);
+        return next;
+      });
     }
   };
 
@@ -111,6 +140,7 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
           <div className="flex items-center gap-4">
             <button
               onClick={() => handleLike(comment)}
+              disabled={likingIds.has(String(comment.id))}
               className={`flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${
                 liked ? "text-[#F5BF26]" : "text-gray-500 hover:text-white"
               }`}
@@ -138,10 +168,10 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
               />
               <Button
                 onClick={() => handleReply(comment)}
-                disabled={!isAuthenticated || !replyText.trim()}
+                disabled={!isAuthenticated || replying || !replyText.trim()}
                 className="w-fit bg-[#F5BF26] text-black font-extrabold text-xs px-4 py-2 rounded-lg"
               >
-                Post reply
+                {replying ? "Posting…" : "Post reply"}
               </Button>
             </div>
           )}
@@ -170,12 +200,14 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
             placeholder="Write a review..."
             className="w-full min-h-[80px] bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#F5BF26]/50 focus:bg-white/10 transition-all text-white placeholder:text-gray-500"
           />
+          {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+          {notice && <p role="status" className="text-sm text-amber-200">{notice}</p>}
           <Button
             onClick={handlePostComment}
-            disabled={!isAuthenticated}
+            disabled={!isAuthenticated || posting || !newCommentText.trim()}
             className="w-fit bg-[#F5BF26] hover:bg-[#C59E0C] text-black font-extrabold text-xs px-6 py-3 rounded-lg shadow-md cursor-pointer ml-auto disabled:opacity-50"
           >
-            {isAuthenticated ? "Post review" : "Sign in to post"}
+            {!isAuthenticated ? "Sign in to post" : posting ? "Posting…" : "Post review"}
           </Button>
         </div>
       </div>
