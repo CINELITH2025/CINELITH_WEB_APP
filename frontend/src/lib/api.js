@@ -42,6 +42,8 @@ api.interceptors.response.use(
 
 export const apiErrorMessage = (err, fallback = "Request failed") => {
   const status = err.response?.status;
+  const body = err.response?.data;
+  if (body && typeof body === "object" && body.message) return body.message;
   if (
     status === 502 ||
     status === 503 ||
@@ -51,7 +53,5 @@ export const apiErrorMessage = (err, fallback = "Request failed") => {
   ) {
     return "Cannot reach the backend. In another terminal run: cd backend && npm start — wait for MongoDB connected and port 5050.";
   }
-  const body = err.response?.data;
-  if (body && typeof body === "object" && body.message) return body.message;
   return err.message || fallback;
 };
