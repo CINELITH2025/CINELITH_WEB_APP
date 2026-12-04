@@ -26,6 +26,11 @@ const codeMatches = (email, code, expected) => {
   return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
 };
 const createCode = () => String(randomInt(100000, 1000000));
+const isLocalAuthEmailTestMode = () =>
+  process.env.AUTH_EMAIL_TEST_MODE === "true" &&
+  ["development", "test"].includes(process.env.NODE_ENV) &&
+  !process.env.VERCEL &&
+  !process.env.VERCEL_ENV;
 
 const registrationInput = (body) => {
   const name = String(body.name || "").trim();
@@ -77,15 +82,20 @@ router.post("/register", async (req, res, next) => {
       attempts: 0
     });
 
+    const emailTestMode = isLocalAuthEmailTestMode();
     try {
-      await sendVerificationCode(email, code);
+      if (!emailTestMode) await sendVerificationCode(email, code);
     } catch (mailError) {
       await PendingRegistration.deleteOne({ _id: pending._id });
       console.error("REGISTRATION EMAIL DELIVERY ERROR:", mailError.message);
       return res.status(503).json({ message: "We could not send the verification email. Please try again later." });
     }
 
-    res.status(202).json({ message: "Verification code sent", email });
+    res.status(202).json({
+      message: emailTestMode ? "Local test verification code generated" : "Verification code sent",
+      email,
+      ...(emailTestMode ? { testVerificationCode: code } : {})
+    });
   } catch (err) {
     if (err.code === 11000) return res.status(409).json({ message: "Email or username is already in use" });
     next(err);
@@ -126,13 +136,17 @@ router.post("/register/resend", async (req, res, next) => {
     }
 
     const code = createCode();
+    const emailTestMode = isLocalAuthEmailTestMode();
     pending.verificationHash = codeHash(email, code);
     pending.expiresAt = new Date(Date.now() + 10 * 60 * 1000);
     pending.resendAfter = new Date(Date.now() + 60 * 1000);
     pending.attempts = 0;
     await pending.save();
-    await sendVerificationCode(email, code);
-    res.json({ message: "A new verification code was sent" });
+    if (!emailTestMode) await sendVerificationCode(email, code);
+    res.json({
+      message: emailTestMode ? "Local test verification code generated" : "A new verification code was sent",
+      ...(emailTestMode ? { testVerificationCode: code } : {})
+    });
   } catch (err) {
     console.error("REGISTRATION OTP RESEND ERROR:", err.message);
     res.status(503).json({ message: "We could not send the verification email. Please try again later." });

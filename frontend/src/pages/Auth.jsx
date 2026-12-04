@@ -75,8 +75,10 @@ const Auth = () => {
       } else {
         const result = await signupAction(name, email, password, username, bio);
         setVerificationEmail(result.email || email.trim().toLowerCase());
-        setVerificationCode('');
-        setNotice('Verification code sent. Check your email to finish creating your account.');
+        setVerificationCode(result.testVerificationCode || '');
+        setNotice(result.testVerificationCode
+          ? `Local email test mode: enter code ${result.testVerificationCode} to continue.`
+          : 'Verification code sent. Check your email to finish creating your account.');
       }
     } catch (err) {
       setError(apiErrorMessage(err, 'Authentication failed. Please try again.'));
@@ -89,8 +91,11 @@ const Auth = () => {
     setError('');
     setNotice('');
     try {
-      await resendSignupVerification(verificationEmail);
-      setNotice('A new verification code was sent.');
+      const result = await resendSignupVerification(verificationEmail);
+      if (result.testVerificationCode) setVerificationCode(result.testVerificationCode);
+      setNotice(result.testVerificationCode
+        ? `Local email test mode: use code ${result.testVerificationCode}.`
+        : 'A new verification code was sent.');
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not resend the verification code.'));
     }
