@@ -315,6 +315,49 @@ export const getTvdbPersonDetails = async (personId) => {
   }
 };
 
+const normalizeGenreName = (value) => String(value || "")
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .trim()
+  .toLowerCase();
+
+const genreNamesForHit = (hit) => {
+  const raw = Array.isArray(hit?.genres) ? hit.genres : hit?.genre ? [hit.genre] : [];
+  return raw.flatMap((item) => {
+    const name = typeof item === "string" ? item : item?.name;
+    return String(name || "").split(",").map((value) => value.trim()).filter(Boolean);
+  });
+};
+
+const filterSearchHitsByGenre = async (hits, mediaType, genre) => {
+  const wanted = normalizeGenreName(genre);
+  const matches = new Array(hits.length).fill(null);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < hits.length) {
+      const index = nextIndex++;
+      const hit = hits[index];
+      let names = genreNamesForHit(hit);
+      let details = null;
+      if (!names.length) {
+        const id = tvdbIdOf(hit);
+        if (id) {
+          details = mediaType === "series"
+            ? await getTvdbSeriesDetails(id)
+            : await getTvdbMovieDetails(id);
+          names = genreNamesForHit(details || {});
+          if (!names.length && details?.genre) names = String(details.genre).split(",").map((value) => value.trim());
+        }
+      }
+      if (names.some((name) => normalizeGenreName(name) === wanted)) {
+        matches[index] = details ? { ...hit, genres: names, genre: names.join(", "), image: hit.image || details.image } : hit;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(5, hits.length) }, worker));
+  return matches.filter(Boolean);
+};
+
 const matchesSearchTerms = (title, query) => {
   const normalize = (value) => String(value || "")
     .normalize("NFD")
@@ -380,12 +423,10 @@ export const listTvdbMovies = async ({
     let hits = dedupeTvdbHits((res?.data?.data || []).filter((hit) =>
       matchesSearchTerms(hit.name || hit.title, needle)
     ));
-    const genreNeedle = String(genre || "").trim().toLowerCase();
-    if (genreNeedle) {
-      hits = hits.filter((hit) =>
-        (hit.genres || []).some((item) => String(typeof item === "string" ? item : item?.name || "").toLowerCase() === genreNeedle)
-      );
+    if (year) {
+      hits = hits.filter((hit) => String(hit.year || (hit.first_air_time || "").slice(0, 4)) === String(year));
     }
+    if (genre) hits = await filterSearchHitsByGenre(hits, mediaType, genre);
     if (sort === "year") hits.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
     else if (sort === "alpha") hits.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
     const total = hits.length;
