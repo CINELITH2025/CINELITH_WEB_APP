@@ -640,10 +640,14 @@ router.post("/recently-viewed", protect, async (req, res, next) => {
  */
 router.post("/collections", protect, async (req, res, next) => {
   try {
-    const { name, description, movies } = req.body;
+    const name = String(req.body.name || "").trim();
+    const { description, movies } = req.body;
 
     if (!name) {
       return res.status(400).json({ message: "Collection name required" });
+    }
+    if (name.length > 80) {
+      return res.status(400).json({ message: "Collection name must be 80 characters or fewer" });
     }
 
     const user = await User.findById(req.user.id);
@@ -670,7 +674,12 @@ router.patch("/collections/:collectionId", protect, async (req, res, next) => {
     if (!user) return;
     const collection = user.collections.id(req.params.collectionId);
     if (!collection) return res.status(404).json({ message: "Collection not found" });
-    if (req.body.name !== undefined) collection.name = String(req.body.name).trim();
+    if (req.body.name !== undefined) {
+      const name = String(req.body.name).trim();
+      if (!name) return res.status(400).json({ message: "Collection name required" });
+      if (name.length > 80) return res.status(400).json({ message: "Collection name must be 80 characters or fewer" });
+      collection.name = name;
+    }
     if (req.body.description !== undefined) collection.description = String(req.body.description);
     if (req.body.movies !== undefined) collection.movies = req.body.movies.map((movie) => ({ ...movie, image: movie.image || movie.poster || "" }));
     await user.save();

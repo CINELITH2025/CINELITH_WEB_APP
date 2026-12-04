@@ -432,6 +432,11 @@ const useUserStore = create(
         await get().fetchMe();
       },
 
+      updateCustomList: async (id, updates) => {
+        await api.patch(`/users/collections/${id}`, updates);
+        await get().fetchMe();
+      },
+
       addMovieToCustomList: async (listId, movie) => {
         const list = (get().user?.customLists || []).find((item) => String(item.id) === String(listId));
         if (!list || list.movies.some((item) => String(item.id) === String(movie.id) && item.type === (movie.type === "series" ? "tv" : movie.type || "movie"))) return;

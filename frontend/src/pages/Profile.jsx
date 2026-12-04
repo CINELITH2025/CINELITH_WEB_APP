@@ -49,6 +49,7 @@ const Profile = () => {
   const removeAvatar = useUserStore((state) => state.removeAvatar);
   const createCustomList = useUserStore((state) => state.createCustomList);
   const deleteCustomList = useUserStore((state) => state.deleteCustomList);
+  const updateCustomList = useUserStore((state) => state.updateCustomList);
   const addMovieToCustomList = useUserStore((state) => state.addMovieToCustomList);
   const removeMovieFromCustomList = useUserStore((state) => state.removeMovieFromCustomList);
   const searchCatalogTitles = useUserStore((state) => state.searchCatalogTitles);
@@ -77,6 +78,10 @@ const Profile = () => {
   const [addingMovieToListId, setAddingMovieToListId] = useState(null);
   const [movieSearchQuery, setMovieSearchQuery] = useState("");
   const [listMovieOptions, setListMovieOptions] = useState([]);
+  const [editingListId, setEditingListId] = useState(null);
+  const [editingListName, setEditingListName] = useState("");
+  const [isSavingList, setIsSavingList] = useState(false);
+  const [listEditError, setListEditError] = useState("");
 
   const logout = useUserStore((state) => state.logout);
 
@@ -174,6 +179,26 @@ const Profile = () => {
       setListError(apiErrorMessage(error, "Could not create this list."));
     } finally {
       setIsCreatingList(false);
+    }
+  };
+
+  const handleSaveListName = async (e, listId) => {
+    e.preventDefault();
+    const name = editingListName.trim();
+    if (!name) {
+      setListEditError("Enter a name for this list.");
+      return;
+    }
+    setListEditError("");
+    setIsSavingList(true);
+    try {
+      await updateCustomList(listId, { name });
+      setEditingListId(null);
+      setEditingListName("");
+    } catch (error) {
+      setListEditError(apiErrorMessage(error, "Could not update this list."));
+    } finally {
+      setIsSavingList(false);
     }
   };
 
@@ -433,10 +458,39 @@ const Profile = () => {
                         <Trash2 className="w-4 h-4" />
                       </button>
 
-                      <div className="flex flex-col gap-1 mb-5">
-                        <h3 className="text-lg font-black text-white leading-tight">{list.name}</h3>
-                        <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">{list.movies?.length || 0} {list.movies?.length === 1 ? 'Title' : 'Titles'}</span>
-                      </div>
+                      {editingListId === list.id ? (
+                        <form onSubmit={(event) => handleSaveListName(event, list.id)} className="mb-5 flex flex-col gap-2 max-w-sm">
+                          <label htmlFor={`edit-list-${list.id}`} className="text-xs font-bold text-gray-300">Edit list name</label>
+                          <input
+                            id={`edit-list-${list.id}`}
+                            type="text"
+                            value={editingListName}
+                            onChange={(event) => setEditingListName(event.target.value)}
+                            maxLength={80}
+                            autoFocus
+                            className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white focus:outline-none focus:border-[#F5BF26]/40"
+                          />
+                          {listEditError && <p role="alert" className="text-xs text-red-400">{listEditError}</p>}
+                          <div className="flex gap-2">
+                            <button type="submit" disabled={!editingListName.trim() || isSavingList} className="inline-flex items-center gap-1 rounded-lg bg-[#F5BF26] px-3 py-2 text-xs font-bold text-black disabled:opacity-50">
+                              <Save className="h-3.5 w-3.5" /> {isSavingList ? "Saving…" : "Save name"}
+                            </button>
+                            <button type="button" disabled={isSavingList} onClick={() => { setEditingListId(null); setEditingListName(""); setListEditError(""); }} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-bold text-gray-300 disabled:opacity-50">
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="mb-5 flex flex-col gap-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-lg font-black text-white leading-tight">{list.name}</h3>
+                            <button type="button" aria-label={`Edit ${list.name}`} onClick={() => { setEditingListId(list.id); setEditingListName(list.name); setListEditError(""); }} className="rounded-md p-1.5 text-gray-400 hover:bg-white/10 hover:text-[#F5BF26]">
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">{list.movies?.length || 0} {list.movies?.length === 1 ? 'Title' : 'Titles'}</span>
+                        </div>
+                      )}
 
                       {/* Movie Posters inside list */}
                       {list.movies && list.movies.length > 0 ? (
