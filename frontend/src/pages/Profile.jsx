@@ -82,6 +82,8 @@ const Profile = () => {
   const [editingListName, setEditingListName] = useState("");
   const [isSavingList, setIsSavingList] = useState(false);
   const [listEditError, setListEditError] = useState("");
+  const [listOperationId, setListOperationId] = useState(null);
+  const [listActionFeedback, setListActionFeedback] = useState({ listId: null, message: "", error: false });
 
   const logout = useUserStore((state) => state.logout);
 
@@ -179,6 +181,51 @@ const Profile = () => {
       setListError(apiErrorMessage(error, "Could not create this list."));
     } finally {
       setIsCreatingList(false);
+    }
+  };
+
+  const handleDeleteCustomList = async (list) => {
+    if (listOperationId) return;
+    if (!window.confirm(`Delete "${list.name}"? This cannot be undone.`)) return;
+    setListOperationId(list.id);
+    setListActionFeedback({ listId: list.id, message: "Deleting list…", error: false });
+    try {
+      await deleteCustomList(list.id);
+      setListActionFeedback({ listId: null, message: "", error: false });
+    } catch (error) {
+      setListActionFeedback({ listId: list.id, message: apiErrorMessage(error, "Could not delete this list."), error: true });
+    } finally {
+      setListOperationId(null);
+    }
+  };
+
+  const handleAddMovieToCustomList = async (listId, movie) => {
+    if (listOperationId) return;
+    setListOperationId(listId);
+    setListActionFeedback({ listId, message: `Adding ${movie.title}…`, error: false });
+    try {
+      await addMovieToCustomList(listId, movie);
+      setAddingMovieToListId(null);
+      setMovieSearchQuery("");
+      setListActionFeedback({ listId, message: `${movie.title} added to the list.`, error: false });
+    } catch (error) {
+      setListActionFeedback({ listId, message: apiErrorMessage(error, "Could not add this title."), error: true });
+    } finally {
+      setListOperationId(null);
+    }
+  };
+
+  const handleRemoveMovieFromCustomList = async (list, movie) => {
+    if (listOperationId) return;
+    setListOperationId(list.id);
+    setListActionFeedback({ listId: list.id, message: `Removing ${movie.title}…`, error: false });
+    try {
+      await removeMovieFromCustomList(list.id, movie.id, movie.type);
+      setListActionFeedback({ listId: list.id, message: `${movie.title} removed from the list.`, error: false });
+    } catch (error) {
+      setListActionFeedback({ listId: list.id, message: apiErrorMessage(error, "Could not remove this title."), error: true });
+    } finally {
+      setListOperationId(null);
     }
   };
 
@@ -431,6 +478,7 @@ const Profile = () => {
                     value={newListName}
                     onChange={(e) => setNewListName(e.target.value)}
                     placeholder="e.g. Nolan Collection..."
+                    maxLength={80}
                     className="flex-1 md:w-60 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-[#F5BF26]/40 text-xs text-white placeholder:text-gray-600"
                   />
                   <button
@@ -450,9 +498,12 @@ const Profile = () => {
                   {user.customLists.map((list) => (
                     <div key={list.id} className="bg-white/[0.03] border border-white/10 rounded-2xl p-6 relative">
                       {/* Delete List Trigger */}
-                      <button 
-                        onClick={() => deleteCustomList(list.id).catch((error) => console.error("Could not delete list", error))}
-                        className="absolute top-5 right-5 p-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors cursor-pointer"
+                      <button
+                        type="button"
+                        aria-label={`Delete ${list.name}`}
+                        disabled={Boolean(listOperationId)}
+                        onClick={() => handleDeleteCustomList(list)}
+                        className="absolute top-5 right-5 p-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors cursor-pointer disabled:opacity-50"
                         title="Delete List"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -492,6 +543,12 @@ const Profile = () => {
                         </div>
                       )}
 
+                      {listActionFeedback.listId === list.id && listActionFeedback.message && (
+                        <p role={listActionFeedback.error ? "alert" : "status"} className={`mb-4 text-xs ${listActionFeedback.error ? "text-red-400" : "text-emerald-400"}`}>
+                          {listActionFeedback.message}
+                        </p>
+                      )}
+
                       {/* Movie Posters inside list */}
                       {list.movies && list.movies.length > 0 ? (
                         <div className="grid grid-cols-3 sm:grid-cols-6 gap-4 mb-6">
@@ -502,8 +559,11 @@ const Profile = () => {
                               </Link>
                               <div className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2 pointer-events-none">
                                 <button
-                                  onClick={() => removeMovieFromCustomList(list.id, movie.id, movie.type).catch((error) => console.error("Could not remove title", error))}
-                                  className="p-1.5 rounded-full bg-red-500 text-white cursor-pointer hover:scale-115 transition-transform pointer-events-auto"
+                                  type="button"
+                                  aria-label={`Remove ${movie.title} from ${list.name}`}
+                                  disabled={Boolean(listOperationId)}
+                                  onClick={() => handleRemoveMovieFromCustomList(list, movie)}
+                                  className="p-1.5 rounded-full bg-red-500 text-white cursor-pointer hover:scale-115 transition-transform pointer-events-auto disabled:opacity-50"
                                   title="Remove from list"
                                 >
                                   <X className="w-3.5 h-3.5" strokeWidth={3} />
@@ -536,12 +596,10 @@ const Profile = () => {
                               {listMovieOptions.map((m) => (
                                 <button
                                   key={m.id}
-                                  onClick={() => {
-                                    addMovieToCustomList(list.id, m).catch((error) => console.error("Could not add title", error));
-                                    setAddingMovieToListId(null);
-                                    setMovieSearchQuery("");
-                                  }}
-                                  className="flex items-center gap-2.5 text-left px-2.5 py-2 rounded-lg hover:bg-[#F5BF26] hover:text-black text-xs font-bold text-gray-300 transition-colors cursor-pointer group"
+                                  type="button"
+                                  disabled={Boolean(listOperationId)}
+                                  onClick={() => handleAddMovieToCustomList(list.id, m)}
+                                  className="flex items-center gap-2.5 text-left px-2.5 py-2 rounded-lg hover:bg-[#F5BF26] hover:text-black text-xs font-bold text-gray-300 transition-colors cursor-pointer group disabled:opacity-50"
                                 >
                                   <div className="w-6 h-9 rounded bg-white/5 overflow-hidden shrink-0 border border-white/10">
                                     <MoviePoster src={m.image || m.poster} alt={m.title} id={m.id} className="w-full h-full object-cover" />
