@@ -16,6 +16,11 @@ import notificationRoutes from "./routes/notification.routes.js";
 import activitiesRoutes from "./routes/activities.routes.js";
 
 const app = express();
+const isVercelRuntime = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+
+// Vercel is the single trusted proxy hop in front of this function. This lets
+// Express rate limit by the client IP from X-Forwarded-For instead of the shared proxy.
+if (isVercelRuntime) app.set("trust proxy", 1);
 
 // Security Headers (Clickjacking, XSS, MIME Sniffing protection)
 app.use(helmet({
@@ -52,9 +57,12 @@ app.use(cors(corsOptions));
 app.use(express.json({ limit: "1mb" }));
 
 // Tuned Rate Limiting: 1000 requests per 15 mins for browsing/reading
+const rateLimitValidation = isVercelRuntime ? { forwardedHeader: false } : undefined;
+
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 1000,
+  validate: rateLimitValidation,
   message: { message: "Too many requests. Please wait a moment and try again." },
   standardHeaders: true,
   legacyHeaders: false,
@@ -65,6 +73,7 @@ const globalLimiter = rateLimit({
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
+  validate: rateLimitValidation,
   message: { message: "Too many login attempts. Please wait 15 minutes before trying again." },
   standardHeaders: true,
   legacyHeaders: false
@@ -74,6 +83,7 @@ const authLimiter = rateLimit({
 const otpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
+  validate: rateLimitValidation,
   message: { message: "Too many verification attempts. Please wait 15 minutes before requesting a new code." },
   standardHeaders: true,
   legacyHeaders: false
@@ -86,6 +96,7 @@ app.use("/api/auth/verify-registration", otpLimiter);
 app.use("/api/auth/username-availability", rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 60,
+  validate: rateLimitValidation,
   standardHeaders: true,
   legacyHeaders: false
 }));
