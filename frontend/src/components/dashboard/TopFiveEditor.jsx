@@ -13,24 +13,29 @@ const TopFiveEditor = () => {
   const [selected, setSelected] = useState(() => (user?.topMovies?.length ? user.topMovies : user?.favoriteMovies || []).slice(0, 5));
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
+  const [resultsForQuery, setResultsForQuery] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     const term = query.trim();
     if (term.length < 2) {
-      setResults([]);
       return undefined;
     }
     let cancelled = false;
     const timer = window.setTimeout(() => {
       searchCatalogTitles(term)
         .then((items) => {
-          if (!cancelled) setResults(items.filter((item) => !["tv", "series"].includes(item.type)));
+          if (!cancelled) {
+            setResults(items.filter((item) => !["tv", "series"].includes(item.type)));
+            setResultsForQuery(term);
+          }
         })
         .catch(() => {
-          if (!cancelled) setResults([]);
+          if (!cancelled) {
+            setResults([]);
+            setResultsForQuery(term);
+          }
         });
     }, 250);
     return () => {
@@ -39,9 +44,10 @@ const TopFiveEditor = () => {
     };
   }, [query, searchCatalogTitles]);
 
+  const visibleResults = resultsForQuery === query.trim() ? results : [];
+
   const addMovie = (movie) => {
     setError("");
-    setNotice("");
     if (selected.some((item) => movieKey(item) === movieKey(movie))) return;
     if (selected.length >= 5) {
       setError("Remove a title before adding another. Your list holds five movies.");
@@ -62,7 +68,6 @@ const TopFiveEditor = () => {
 
   const handleSave = async () => {
     setError("");
-    setNotice("");
     if (selected.length !== 5) {
       setError("Choose exactly five movies before saving.");
       return;
@@ -70,7 +75,6 @@ const TopFiveEditor = () => {
     setIsSaving(true);
     try {
       await saveTopMovies(selected);
-      setNotice("Your Top 5 list has been saved.");
     } catch (saveError) {
       setError(apiErrorMessage(saveError, "Could not save your Top 5 list."));
     } finally {
@@ -117,8 +121,8 @@ const TopFiveEditor = () => {
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
         <input id="top-five-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by title" className="w-full rounded-xl border border-white/10 bg-black/30 py-3 pl-10 pr-4 text-sm text-white placeholder:text-gray-600 focus:border-[#F5BF26]/50 focus:outline-none" />
       </div>
-      {results.length > 0 && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {results.slice(0, 9).map((movie) => {
+      {visibleResults.length > 0 && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {visibleResults.slice(0, 9).map((movie) => {
           const selectedAlready = selected.some((item) => movieKey(item) === movieKey(movie));
           return <button key={movieKey(movie)} type="button" onClick={() => addMovie(movie)} disabled={selectedAlready || selected.length === 5} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] p-2 text-left hover:border-[#F5BF26]/40 disabled:cursor-not-allowed disabled:opacity-40">
             <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="h-14 w-10 shrink-0 rounded object-cover" />
@@ -126,10 +130,9 @@ const TopFiveEditor = () => {
           </button>;
         })}
       </div>}
-      {query.trim().length >= 2 && results.length === 0 && <p className="mt-3 text-xs text-gray-500">No movie matches found.</p>}
+      {query.trim().length >= 2 && resultsForQuery === query.trim() && visibleResults.length === 0 && <p className="mt-3 text-xs text-gray-500">No movie matches found.</p>}
       <p className="mt-3 text-xs text-gray-500">Selected: {selected.length} / 5</p>
       {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
-      {notice && <p role="status" className="mt-3 text-sm text-emerald-300">{notice}</p>}
     </section>
   );
 };
