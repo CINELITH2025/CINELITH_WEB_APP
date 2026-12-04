@@ -22,8 +22,12 @@
       "handle": "filesystem"
     },
     {
-      "src": "/(.*)",
+      "src": "^/(app|landing|prelaunch|auth|onboarding|explore|search|recommend|movies|movie/[^/]+|series/[^/]+|actor/[^/]+|people|community|dashboard|profile|notifications|messages)(/.*)?$",
       "dest": "frontend/"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "frontend/$1"
     }
   ]
 }
