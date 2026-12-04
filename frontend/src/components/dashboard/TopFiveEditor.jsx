@@ -101,7 +101,6 @@ const TopFiveEditor = () => {
             <div key={movie ? movieKey(movie) : `empty-${index}`} className="min-w-0 rounded-xl border border-[#F5BF26]/20 bg-black/30 p-1.5 sm:p-2">
               <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-white/5">
                 {movie ? <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-[10px] text-gray-500">Add a movie</span>}
-                <span className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-[#F5BF26] text-[10px] font-black text-black">{index + 1}</span>
               </div>
               <p className="mt-2 line-clamp-2 min-h-8 text-[9px] font-bold leading-tight text-white sm:text-xs">{movie?.title || "Empty slot"}</p>
               {movie && <div className="mt-2 flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
