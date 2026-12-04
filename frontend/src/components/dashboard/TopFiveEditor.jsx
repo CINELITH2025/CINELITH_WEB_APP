@@ -100,12 +100,12 @@ const TopFiveEditor = () => {
                 <span className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-[#F5BF26] text-[10px] font-black text-black">{index + 1}</span>
               </div>
               <p className="mt-2 line-clamp-2 min-h-8 text-[9px] font-bold leading-tight text-white sm:text-xs">{movie?.title || "Empty slot"}</p>
-              {movie && <div className="mt-2 flex justify-between gap-1">
-                <div className="flex gap-1">
+              {movie && <div className="mt-2 flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
+                <div className="flex justify-between gap-1">
                   <button type="button" aria-label={`Move ${movie.title} up`} onClick={() => moveMovie(index, -1)} disabled={index === 0} className="rounded bg-white/10 p-1 text-gray-200 disabled:opacity-30"><ArrowUp className="h-3 w-3" /></button>
                   <button type="button" aria-label={`Move ${movie.title} down`} onClick={() => moveMovie(index, 1)} disabled={index === selected.length - 1} className="rounded bg-white/10 p-1 text-gray-200 disabled:opacity-30"><ArrowDown className="h-3 w-3" /></button>
                 </div>
-                <button type="button" aria-label={`Remove ${movie.title}`} onClick={() => setSelected((items) => items.filter((_, itemIndex) => itemIndex !== index))} className="rounded bg-red-500/15 px-1.5 text-[10px] font-bold text-red-300">Remove</button>
+                <button type="button" aria-label={`Remove ${movie.title}`} onClick={() => setSelected((items) => items.filter((_, itemIndex) => itemIndex !== index))} className="w-full rounded bg-red-500/15 px-1 py-1 text-center text-[9px] font-bold text-red-300 md:w-auto md:px-1.5 md:py-0 md:text-[10px]">Remove</button>
               </div>}
             </div>
           );
