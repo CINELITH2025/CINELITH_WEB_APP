@@ -459,21 +459,42 @@ export const getTvdbHomeCatalog = async () => {
 export const tvdbMatchMovie = async (title, year) => {
   const query = String(title || "").trim();
   if (!query) return null;
+  const normalizeTitle = (value) => String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  const normalizedQuery = normalizeTitle(query);
+  const exactTitle = (hits) => hits.find((hit) =>
+    normalizeTitle(hit.name || hit.title) === normalizedQuery
+  );
   try {
-    const params = { query, type: "movie", limit: 8 };
-    if (year) params.year = String(year);
-    let res = await tvdbGet("/search", params);
+    const search = (includeYear) => tvdbGet("/search", {
+      query,
+      type: "movie",
+      limit: 8,
+      ...(includeYear && year ? { year: String(year) } : {})
+    });
+    let res = await search(true);
     let hits = res?.data?.data || [];
-    if (!hits.length && year) {
-      res = await tvdbGet("/search", { query, type: "movie", limit: 8 });
-      hits = res?.data?.data || [];
+    let hit = exactTitle(hits);
+    if (hit && year && String(hit.year || (hit.first_air_time || "").slice(0, 4)) !== String(year)) {
+      hit = null;
     }
-    if (!hits.length) return null;
-    hits.sort((a, b) => scoreHit(b, title, year) - scoreHit(a, title, year));
-    const hit = hits[0];
+    if (!hit && year) {
+      res = await search(false);
+      hits = res?.data?.data || [];
+      hit = exactTitle(hits);
+    }
+    if (!hit && hits.length) {
+      hits.sort((a, b) => scoreHit(b, title, year) - scoreHit(a, title, year));
+      hit = hits[0];
+    }
+    if (!hit) return null;
     const image = absArtwork(hit.image_url || hit.image || hit.poster || hit.thumbnail);
     return {
-      tvdbId: Number(hit.tvdb_id || String(hit.id || "").replace(/\D/g, "")) || null,
+      tvdbId: tvdbIdOf(hit),
       title: hit.name || hit.title || title,
       year: hit.year || year || "",
       overview: hit.overview || "",
