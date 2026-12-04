@@ -27,6 +27,7 @@ const Auth = () => {
   useEffect(() => {
     const normalized = username.trim().replace(/^@/, '').toLowerCase();
     if (isLogin || verificationEmail || !normalized) return undefined;
+    let isCurrentRequest = true;
     const timer = window.setTimeout(() => {
       if (!/^[a-z0-9_]{3,24}$/.test(normalized)) {
         setUsernameStatus('invalid');
@@ -34,10 +35,17 @@ const Auth = () => {
       }
       setUsernameStatus('checking');
       api.get('/auth/username-availability', { params: { username: normalized } })
-        .then(({ data }) => setUsernameStatus(data.available ? 'available' : 'taken'))
-        .catch(() => setUsernameStatus(''));
+        .then(({ data }) => {
+          if (isCurrentRequest) setUsernameStatus(data.available ? 'available' : 'taken');
+        })
+        .catch(() => {
+          if (isCurrentRequest) setUsernameStatus('');
+        });
     }, 300);
-    return () => window.clearTimeout(timer);
+    return () => {
+      isCurrentRequest = false;
+      window.clearTimeout(timer);
+    };
   }, [username, isLogin, verificationEmail]);
 
   const handleUsernameChange = (e) => {
@@ -52,7 +60,7 @@ const Auth = () => {
     setNotice('');
 
     if (isLogin && (!email || !password)) {
-      setError('Enter your email and password.');
+      setError('Enter your email or username and password.');
       return;
     }
     if (!isLogin && verificationEmail && !/^\d{6}$/.test(verificationCode)) {
@@ -260,15 +268,16 @@ const Auth = () => {
             )}
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Email Address</label>
+              <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">{isLogin ? 'Email or Username' : 'Email Address'}</label>
               <div className="relative flex items-center group">
                 <Mail className="absolute left-4 w-4 h-4 text-gray-500 group-focus-within:text-[#F5BF26] transition-colors" />
                 <input
-                  type="email"
+                  type={isLogin ? "text" : "email"}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   readOnly={Boolean(verificationEmail)}
-                  placeholder="you@example.com"
+                  autoComplete={isLogin ? "username" : "email"}
+                  placeholder={isLogin ? "Email or username" : "you@example.com"}
                   className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-[#F5BF26]/40 focus:bg-white/10 transition-all text-sm text-white placeholder:text-gray-600"
                 />
               </div>

@@ -70,8 +70,8 @@ const useUserStore = create(
         return data;
       },
 
-      login: async (email, password) => {
-        const { data } = await api.post("/auth/login", { email, password });
+      login: async (identifier, password) => {
+        const { data } = await api.post("/auth/login", { identifier, password });
         setToken(data.token);
         if (data.user) return applyUser(data.user);
         const me = await api.get("/users/me");

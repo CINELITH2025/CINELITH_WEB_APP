@@ -59,11 +59,19 @@ router.post("/register", async (req, res, next) => {
     const [existingEmail, existingUsername, existingPending] = await Promise.all([
       User.findOne({ email: new RegExp(`^${escapeRegex(email)}$`, "i") }).select("_id"),
       User.findOne({ username: new RegExp(`^${escapeRegex(username)}$`, "i") }).select("_id"),
-      PendingRegistration.findOne({ $or: [{ email }, { username }] }).select("email username")
+      PendingRegistration.findOne({
+        $or: [
+          { email: new RegExp(`^${escapeRegex(email)}$`, "i") },
+          { username: new RegExp(`^${escapeRegex(username)}$`, "i") }
+        ]
+      }).select("email username")
     ]);
     if (existingEmail) return res.status(409).json({ message: "Email already registered" });
     if (existingUsername) return res.status(409).json({ message: "Username already taken" });
-    if (existingPending?.email === email && existingPending?.username === username) {
+    if (
+      normalizeEmail(existingPending?.email) === email &&
+      normalizeUsername(existingPending?.username) === username
+    ) {
       return res.status(202).json({ message: "Registration is waiting for email verification", email });
     }
     if (existingPending) return res.status(409).json({ message: "Username is already reserved by a pending registration" });
@@ -111,7 +119,7 @@ router.get("/username-availability", async (req, res, next) => {
     const pattern = new RegExp(`^${escapeRegex(username)}$`, "i");
     const [user, pending] = await Promise.all([
       User.exists({ username: pattern }),
-      PendingRegistration.exists({ username })
+      PendingRegistration.exists({ username: pattern })
     ]);
     res.json({ available: !user && !pending });
   } catch (err) {
@@ -218,13 +226,21 @@ router.post("/verify-registration", async (req, res, next) => {
 ===================== */
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
-      return res.status(400).json({ message: "Email and password are required" });
+    const identifier = String(req.body.identifier ?? req.body.email ?? req.body.username ?? "").trim();
+    const { password } = req.body;
+    if (!identifier || typeof password !== "string" || !password) {
+      return res.status(400).json({ message: "Email or username and password are required" });
     }
 
-    const normalizedEmail = normalizeEmail(email);
-    const user = await User.findOne({ email: new RegExp(`^${escapeRegex(normalizedEmail)}$`, "i") });
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier);
+    const normalizedIdentifier = isEmail ? normalizeEmail(identifier) : normalizeUsername(identifier);
+    if (!isEmail && !/^[a-z0-9_]{3,24}$/.test(normalizedIdentifier)) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+    const field = isEmail ? "email" : "username";
+    const user = await User.findOne({
+      [field]: new RegExp(`^${escapeRegex(normalizedIdentifier)}$`, "i")
+    });
     if (!user) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
