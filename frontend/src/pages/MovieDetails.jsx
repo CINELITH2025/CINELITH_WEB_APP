@@ -20,6 +20,10 @@ const MovieDetails = () => {
   const [movie, setMovie] = useState(null);
   const [loadedId, setLoadedId] = useState(null);
   const [comments, setComments] = useState([]);
+  const [commentsLoadedKey, setCommentsLoadedKey] = useState("");
+  const [commentsError, setCommentsError] = useState("");
+  const [commentsRetry, setCommentsRetry] = useState(0);
+  const commentsKey = `${id}:${isSeries}:${commentsRetry}`;
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -48,16 +52,30 @@ const MovieDetails = () => {
         setLoadedId(id);
       });
 
-    // Fetch genuine community reviews (starts empty if no reviews exist)
+    return () => { cancelled = true; };
+  }, [id, isSeries, source, fetchCatalogMovie, fetchCatalogSeries]);
+
+  useEffect(() => {
+    if (!id || id === "undefined" || id === "null") return;
+    let cancelled = false;
     (isSeries ? Promise.resolve([]) : fetchMovieComments(id))
       .then((liveComments) => {
-        if (!cancelled) setComments(Array.isArray(liveComments) ? liveComments : []);
+        if (cancelled) return;
+        setComments(Array.isArray(liveComments) ? liveComments : []);
+        setCommentsError("");
+        setCommentsLoadedKey(commentsKey);
       })
-      .catch(() => {
-        if (!cancelled) setComments([]);
+      .catch((err) => {
+        if (cancelled) return;
+        setComments([]);
+        setCommentsError(err.response?.data?.message || "Could not load the discussion.");
+        setCommentsLoadedKey(commentsKey);
       });
     return () => { cancelled = true; };
-  }, [id, isSeries, source, fetchCatalogMovie, fetchCatalogSeries, fetchMovieComments]);
+  }, [id, isSeries, fetchMovieComments, commentsRetry, commentsKey]);
+
+  const commentsLoading = commentsLoadedKey !== commentsKey;
+  const visibleCommentsError = commentsLoading ? "" : commentsError;
 
   const invalidId = !id || id === "undefined" || id === "null";
   const visibleMovie = loadedId === id ? movie : null;
@@ -88,6 +106,9 @@ const MovieDetails = () => {
               comments={comments}
               movieId={visibleMovie.id}
               movieTitle={visibleMovie.title}
+              commentsLoading={commentsLoading}
+              commentsError={visibleCommentsError}
+              onRetry={() => setCommentsRetry((value) => value + 1)}
               onCommentsChange={setComments}
             />}
             <RelatedMovies movies={visibleMovie.related || []} />

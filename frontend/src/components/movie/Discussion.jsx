@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import useUserStore from '../../store/useUserStore';
 import { resolveAvatarUrl } from '../../lib/mapUser';
 
-const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) => {
+const Discussion = ({ comments = [], movieId, movieTitle, commentsLoading = false, commentsError = "", onRetry, onCommentsChange }) => {
   const [activeTab, setActiveTab] = useState("Newest");
   const [newCommentText, setNewCommentText] = useState("");
   const [replyTo, setReplyTo] = useState(null);
@@ -163,6 +163,7 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
               <textarea
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
+                maxLength={2000}
                 placeholder={`Reply to ${comment.user}...`}
                 className="w-full min-h-[64px] bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-[#F5BF26]/50"
               />
@@ -197,6 +198,7 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
           <textarea
             value={newCommentText}
             onChange={(e) => setNewCommentText(e.target.value)}
+            maxLength={2000}
             placeholder="Write a review..."
             className="w-full min-h-[80px] bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#F5BF26]/50 focus:bg-white/10 transition-all text-white placeholder:text-gray-500"
           />
@@ -228,8 +230,15 @@ const Discussion = ({ comments = [], movieId, movieTitle, onCommentsChange }) =>
       </div>
 
       <div className="flex flex-col gap-6">
-        {visibleComments.map((comment) => renderItem(comment))}
-        {visibleComments.length === 0 && (
+        {commentsError && (
+          <div role="alert" className="flex items-center justify-between gap-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
+            <span>{commentsError}</span>
+            <button onClick={onRetry} className="shrink-0 font-bold underline">Retry</button>
+          </div>
+        )}
+        {commentsLoading && !commentsError && <p role="status" className="text-sm text-gray-500">Loading discussion…</p>}
+        {!commentsLoading && !commentsError && visibleComments.map((comment) => renderItem(comment))}
+        {!commentsLoading && !commentsError && visibleComments.length === 0 && (
           <p className="text-sm text-gray-500 font-medium">No reviews in this thread yet.</p>
         )}
       </div>

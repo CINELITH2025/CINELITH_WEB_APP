@@ -192,10 +192,14 @@ const nestComments = (rows) => {
 
 router.get("/movies/:id/comments", async (req, res, next) => {
   try {
-    if (mongoose.connection.readyState !== 1) {
-      return res.json({ comments: [] });
+    const movieId = Number(req.params.id);
+    if (!Number.isSafeInteger(movieId) || movieId <= 0) {
+      return res.status(400).json({ message: "A valid movie ID is required" });
     }
-    const comments = await MovieComment.find({ movieId: Number(req.params.id) })
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ message: "Discussion is temporarily unavailable" });
+    }
+    const comments = await MovieComment.find({ movieId })
       .sort({ createdAt: -1 })
       .limit(200)
       .lean();
@@ -214,24 +218,33 @@ router.get("/movies/:id/comments", async (req, res, next) => {
     });
     res.json({ comments: nestComments(currentAvatars) });
   } catch (err) {
-    res.json({ comments: [] });
+    next(err);
   }
 });
 
 router.post("/movies/:id/comments", protect, async (req, res, next) => {
   try {
+    const movieId = Number(req.params.id);
+    if (!Number.isSafeInteger(movieId) || movieId <= 0) {
+      return res.status(400).json({ message: "A valid movie ID is required" });
+    }
     const text = String(req.body.text || "").trim();
     const parentId = req.body.parentId || null;
     if (!text) return res.status(400).json({ message: "text required" });
+    if (text.length > 2000) return res.status(400).json({ message: "Reviews must be 2,000 characters or fewer" });
     if (parentId) {
+      if (!mongoose.isValidObjectId(parentId)) {
+        return res.status(400).json({ message: "A valid parent review is required" });
+      }
       const parent = await MovieComment.findById(parentId);
-      if (!parent || Number(parent.movieId) !== Number(req.params.id)) {
+      if (!parent || Number(parent.movieId) !== movieId) {
         return res.status(404).json({ message: "Parent review not found" });
       }
+      if (parent.parentId) return res.status(400).json({ message: "Replies can only be added to a review" });
     }
     const author = await User.findById(req.user.id).select("name avatar");
     const comment = await MovieComment.create({
-      movieId: Number(req.params.id),
+      movieId,
       userId: req.user.id,
       userName: author?.name || "Cinephile",
       avatar: author?.avatar || "/images/actor_1.png",
@@ -251,9 +264,16 @@ router.post("/movies/:id/comments", protect, async (req, res, next) => {
 
 router.post("/movies/:id/comments/:commentId/like", protect, async (req, res, next) => {
   try {
+    const movieId = Number(req.params.id);
+    if (!Number.isSafeInteger(movieId) || movieId <= 0) {
+      return res.status(400).json({ message: "A valid movie ID is required" });
+    }
+    if (!mongoose.isValidObjectId(req.params.commentId)) {
+      return res.status(400).json({ message: "A valid review ID is required" });
+    }
     const comment = await MovieComment.findOne({
       _id: req.params.commentId,
-      movieId: Number(req.params.id)
+      movieId
     });
     if (!comment) return res.status(404).json({ message: "Review not found" });
 
