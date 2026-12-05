@@ -17,12 +17,16 @@ const Rankings = () => {
       </div>
       {topMovies.length ? (
         <div className="grid grid-cols-5 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
-          {topMovies.map((movie) => (
-            <Link key={`${movie.type}-${movie.id}`} to={`/${movie.type === "tv" || movie.type === "series" ? "series" : "movie"}/${movie.id}`} className="group relative min-w-0 rounded-xl sm:rounded-2xl p-1 sm:p-2 bg-white/[0.03] border border-[#F5BF26]/30 shadow-[0_0_18px_rgba(245,191,38,0.12)] sm:shadow-[0_0_24px_rgba(245,191,38,0.14)] hover:shadow-[0_0_30px_rgba(245,191,38,0.28)] hover:-translate-y-1 transition-all">
+          {topMovies.map((movie, index) => (
+            <Link
+              key={`${movie.type}-${movie.id}`}
+              to={`/${movie.type === "tv" || movie.type === "series" ? "series" : "movie"}/${movie.id}`}
+              aria-label={movie.title || `Top movie ${index + 1}`}
+              className="group relative min-w-0 rounded-xl sm:rounded-2xl p-1 sm:p-2 bg-white/[0.03] border border-[#F5BF26]/30 shadow-[0_0_18px_rgba(245,191,38,0.12)] sm:shadow-[0_0_24px_rgba(245,191,38,0.14)] hover:shadow-[0_0_30px_rgba(245,191,38,0.28)] hover:-translate-y-1 transition-all"
+            >
               <div className="aspect-[2/3] rounded-lg sm:rounded-xl overflow-hidden">
-                <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="w-full h-full object-cover" />
+                <MoviePoster src={movie.image || movie.poster} alt="" id={movie.id} className="w-full h-full object-cover" />
               </div>
-              <p className="line-clamp-2 text-[9px] leading-tight sm:text-sm sm:leading-normal font-bold text-white mt-2 sm:mt-3 px-0.5 sm:px-1">{movie.title}</p>
             </Link>
           ))}
         </div>
