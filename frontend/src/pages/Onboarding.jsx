@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useUserStore from '../store/useUserStore';
 import { Search, Check, Bookmark } from 'lucide-react';
@@ -24,7 +24,9 @@ const Onboarding = () => {
   const saveOnboarding = useUserStore((state) => state.saveOnboarding);
   const searchRecommendMovies = useUserStore((state) => state.searchRecommendMovies);
   const searchCatalogPeople = useUserStore((state) => state.searchCatalogPeople);
+  const fetchCatalog = useUserStore((state) => state.fetchCatalog);
   const fetchCatalogFilters = useUserStore((state) => state.fetchCatalogFilters);
+  const watchedBrowseOffset = useRef(Math.floor(Math.random() * 280));
   const user = useUserStore((state) => state.user);
   const [catalogMovies, setCatalogMovies] = useState([]);
   const [catalogActors, setCatalogActors] = useState([]);
@@ -91,21 +93,40 @@ const Onboarding = () => {
   }, [loadingComplete, navigate, saveOnboarding, favoriteMovies, watchlist, watchedMovies, favoriteActors, favoriteGenres]);
 
   useEffect(() => {
+    if (currentStep !== 1 && currentStep !== 2) return undefined;
     let cancelled = false;
     const timer = setTimeout(() => {
-      searchRecommendMovies(searchQuery)
-        .then((movies) => {
+      const loadMovies = async () => {
+        try {
+          if (currentStep === 2 && !searchQuery.trim()) {
+            const data = await fetchCatalog({
+              q: "",
+              type: "movie",
+              sort: "popular",
+              limit: 28,
+              offset: watchedBrowseOffset.current
+            });
+            const pool = [...(data.movies || [])];
+            for (let i = pool.length - 1; i > 0; i -= 1) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            if (!cancelled) setCatalogMovies(pool);
+            return;
+          }
+          const movies = await searchRecommendMovies(searchQuery);
           if (!cancelled) setCatalogMovies(movies);
-        })
-        .catch(() => {
+        } catch {
           if (!cancelled) setCatalogMovies([]);
-        });
+        }
+      };
+      loadMovies();
     }, 200);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, searchRecommendMovies, currentStep]);
+  }, [searchQuery, searchRecommendMovies, fetchCatalog, currentStep]);
 
   useEffect(() => {
     if (currentStep !== 3) return;
@@ -143,6 +164,18 @@ const Onboarding = () => {
   }, [currentStep, fetchCatalogFilters]);
 
   const filteredCatalog = catalogMovies;
+
+  const watchedCatalog = useMemo(() => {
+    const seen = new Set();
+    const merged = [];
+    [...favoriteMovies, ...catalogMovies].forEach((movie) => {
+      const key = String(movie?.id ?? movie?.tvdbId);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      merged.push(movie);
+    });
+    return merged;
+  }, [favoriteMovies, catalogMovies]);
 
   // Filter Catalog Actors
   const filteredActors = catalogActors;
@@ -192,6 +225,9 @@ const Onboarding = () => {
   };
 
   const handleNext = () => {
+    if (currentStep === 1) {
+      watchedBrowseOffset.current = Math.floor(Math.random() * 280);
+    }
     setCurrentStep(currentStep + 1);
     setSearchQuery('');
   };
@@ -307,11 +343,22 @@ const Onboarding = () => {
             <div className="text-center md:text-left">
               <span className="text-[#F5BF26] text-xs font-black uppercase tracking-widest">Step 2 of 4</span>
               <h1 className="text-3xl md:text-4xl font-black text-white mt-1">Which of these have you watched?</h1>
-              <p className="text-sm text-gray-400 mt-2">Mark movies as Watched or Add to Watchlist to start tracking stats.</p>
+              <p className="text-sm text-gray-400 mt-2">Search for a title or pick from a random mix. Mark Watched or add to Watchlist.</p>
+            </div>
+
+            <div className="relative group w-full max-w-md">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-[#F5BF26] transition-colors" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search movies you've watched..."
+                className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-[#F5BF26]/40 focus:bg-white/10 transition-all text-sm text-white placeholder:text-gray-600"
+              />
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6 mt-2 max-h-[420px] overflow-y-auto pr-2 custom-scrollbar">
-              {favoriteMovies.map((movie) => {
+              {watchedCatalog.map((movie) => {
                 const isWatched = watchedMovies.some(m => m.id === movie.id);
                 const isWatchlist = watchlist.some(m => m.id === movie.id);
                 return (
@@ -368,6 +415,9 @@ const Onboarding = () => {
                 );
               })}
             </div>
+            {watchedCatalog.length === 0 && (
+              <p className="text-sm text-gray-500">Search for a movie or wait for a random mix to load.</p>
+            )}
 
             <div className="mt-8 flex items-center justify-between border-t border-white/5 pt-6">
               <button

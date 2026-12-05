@@ -98,7 +98,7 @@ const TopFiveEditor = () => {
         {Array.from({ length: 5 }, (_, index) => {
           const movie = selected[index];
           return (
-            <div key={movie ? movieKey(movie) : `empty-${index}`} className="min-w-0 rounded-xl border border-[#F5BF26]/20 bg-black/30 p-1.5 sm:p-2">
+            <div key={movie ? movieKey(movie) : `empty-${index}`} className="min-w-0 rounded-xl border border-[#F5BF26]/35 bg-black/30 p-1.5 sm:p-2 shadow-[0_10px_28px_rgba(0,0,0,0.72),0_0_0_1px_rgba(245,191,38,0.28),0_0_32px_rgba(245,191,38,0.28)]">
               <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-white/5">
                 {movie ? <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-[10px] text-gray-500">Add a movie</span>}
               </div>

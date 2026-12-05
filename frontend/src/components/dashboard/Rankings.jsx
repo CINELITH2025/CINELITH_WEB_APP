@@ -22,7 +22,7 @@ const Rankings = () => {
               key={`${movie.type}-${movie.id}`}
               to={`/${movie.type === "tv" || movie.type === "series" ? "series" : "movie"}/${movie.id}`}
               aria-label={movie.title || `Top movie ${index + 1}`}
-              className="group relative min-w-0 rounded-xl sm:rounded-2xl p-1 sm:p-2 bg-white/[0.03] border border-[#F5BF26]/30 shadow-[0_0_18px_rgba(245,191,38,0.12)] sm:shadow-[0_0_24px_rgba(245,191,38,0.14)] hover:shadow-[0_0_30px_rgba(245,191,38,0.28)] hover:-translate-y-1 transition-all"
+              className="group relative min-w-0 rounded-xl sm:rounded-2xl p-1 sm:p-2 bg-white/[0.03] border border-[#F5BF26]/35 shadow-[0_10px_28px_rgba(0,0,0,0.72),0_0_0_1px_rgba(245,191,38,0.28),0_0_32px_rgba(245,191,38,0.28)] hover:shadow-[0_16px_36px_rgba(0,0,0,0.78),0_0_0_1px_rgba(245,191,38,0.5),0_0_44px_rgba(245,191,38,0.42)] hover:-translate-y-1 transition-all"
             >
               <div className="aspect-[2/3] rounded-lg sm:rounded-xl overflow-hidden">
                 <MoviePoster src={movie.image || movie.poster} alt="" id={movie.id} className="w-full h-full object-cover" />
