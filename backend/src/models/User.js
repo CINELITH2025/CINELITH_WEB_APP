@@ -53,6 +53,17 @@ const recentlyViewedSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const watchedMovieSchema = new mongoose.Schema(
+  {
+    tvdbId: Number,
+    title: String,
+    type: String,
+    image: { type: String, default: "" },
+    watchedAt: { type: Date, default: Date.now }
+  },
+  { _id: false }
+);
+
 const collectionSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
@@ -107,6 +118,7 @@ const userSchema = new mongoose.Schema(
     ratings: { type: [ratingSchema], default: [] },
     reviews: { type: [reviewSchema], default: [] },
     recentlyViewed: { type: [recentlyViewedSchema], default: [] },
+    watchedMovies: { type: [watchedMovieSchema], default: [] },
     collections: { type: [collectionSchema], default: [] },
 
     // Analytics

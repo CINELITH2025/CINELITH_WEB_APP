@@ -6,6 +6,7 @@ const MOVIE_LIST_FIELDS = [
   "favoriteMovies",
   "topMovies",
   "recentlyViewed",
+  "watchedMovies",
   "ratings",
   "reviews"
 ];

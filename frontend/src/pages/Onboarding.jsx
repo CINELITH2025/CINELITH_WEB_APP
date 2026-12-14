@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import useUserStore from '../store/useUserStore';
 import { Search, Check, Bookmark } from 'lucide-react';
 import Logo from '../components/ui/Logo';
+import MoviePoster from '../components/ui/MoviePoster';
 
 const ActorPhoto = ({ actor }) => {
   const [failed, setFailed] = useState(false);
@@ -16,7 +17,7 @@ const ActorPhoto = ({ actor }) => {
     );
   }
 
-  return <img src={actor.image} alt={actor.name} onError={() => setFailed(true)} className="w-full h-full object-cover object-center rounded-full" />;
+  return <img src={actor.image} alt={actor.name} onError={() => setFailed(true)} className="w-full h-full object-cover object-top rounded-full" />;
 };
 
 const Onboarding = () => {
@@ -41,6 +42,8 @@ const Onboarding = () => {
   const [favoriteGenres, setFavoriteGenres] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loadingComplete, setLoadingComplete] = useState(false);
+  const [onboardingSaveError, setOnboardingSaveError] = useState("");
+  const [isSavingOnboarding, setIsSavingOnboarding] = useState(false);
   const [loaderMessageIndex, setLoaderMessageIndex] = useState(0);
 
   const loaderMessages = [
@@ -80,12 +83,16 @@ const Onboarding = () => {
   useEffect(() => {
     if (loadingComplete) {
       const persist = async () => {
+        setIsSavingOnboarding(true);
+        setOnboardingSaveError("");
         try {
           await saveOnboarding(favoriteMovies, watchlist, watchedMovies, favoriteActors, favoriteGenres);
           navigate('/dashboard');
         } catch (err) {
-          console.error(err);
-          navigate('/dashboard');
+          setOnboardingSaveError(err.response?.data?.message || err.message || "Could not save your onboarding choices. Please try again.");
+          setLoadingComplete(false);
+        } finally {
+          setIsSavingOnboarding(false);
         }
       };
       persist();
@@ -372,8 +379,8 @@ const Onboarding = () => {
                           : 'border-white/10'
                     }`}
                   >
-                    <div className="relative aspect-[2/3] rounded-xl overflow-hidden mb-3 bg-white/5">
-                      <img src={movie.image} alt={movie.title} className="w-full h-full object-cover" />
+                    <div className="relative aspect-[2/3] overflow-hidden mb-3 bg-white/5">
+                      <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="w-full h-full object-cover" />
                       {isWatched && (
                         <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center">
                           <span className="text-xs font-black tracking-widest text-emerald-400 border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 rounded-full uppercase">Watched</span>
@@ -593,8 +600,12 @@ const Onboarding = () => {
 
             <h2 className="text-2xl font-black tracking-tight text-white mb-2">Creating Your Cinephile Identity</h2>
             <p className="text-sm font-semibold text-[#F5BF26] tracking-widest uppercase h-6 transition-all duration-300">
-              {loaderMessages[loaderMessageIndex]}
+              {isSavingOnboarding ? "Saving your profile…" : onboardingSaveError ? "Your choices could not be saved" : loaderMessages[loaderMessageIndex]}
             </p>
+            {onboardingSaveError && <div className="mt-5 max-w-md" role="alert">
+              <p className="text-sm text-red-300">{onboardingSaveError}</p>
+              <button type="button" onClick={() => setLoadingComplete(true)} disabled={isSavingOnboarding} className="mt-4 rounded-lg bg-[#F5BF26] px-5 py-2.5 text-sm font-black text-black disabled:opacity-50">Try again</button>
+            </div>}
           </div>
         )}
 

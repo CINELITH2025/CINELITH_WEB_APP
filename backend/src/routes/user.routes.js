@@ -5,7 +5,7 @@ import FriendRequest, { friendPairKey } from "../models/FriendRequest.js";
 import Notification from "../models/Notification.js";
 import { protect } from "../middleware/auth.middleware.js";
 import { serializeUser } from "../utils/user.serializer.js";
-import { buildOnboardingFields, normalizeMovies } from "../utils/onboarding.js";
+import { buildOnboardingFields, normalizeActors, normalizeMovies, normalizeStringList } from "../utils/onboarding.js";
 import { recordUserRating, removeLikeRating } from "../services/knn-collect.service.js";
 import { createNotification } from "../services/notification.service.js";
 import { deleteAvatarImage, getAvatarBucket, saveAvatarImage } from "../services/avatar-storage.service.js";
@@ -129,13 +129,15 @@ router.get("/me", protect, async (req, res, next) => {
  */
 router.patch("/me", protect, async (req, res, next) => {
   try {
-    const { name, bio, location } = req.body;
+    const { name, bio, location, topGenres, topActors } = req.body;
     const user = await getUserOr404(req.user.id, res);
     if (!user) return;
 
     if (name !== undefined) user.name = name;
     if (bio !== undefined) user.bio = bio;
     if (location !== undefined) user.location = location;
+    if (topGenres !== undefined) user.topGenres = normalizeStringList(topGenres).slice(0, 5);
+    if (topActors !== undefined) user.topActors = normalizeActors(topActors).slice(0, 5);
 
     await user.save();
 
@@ -602,7 +604,7 @@ router.post("/review", protect, async (req, res, next) => {
 /**
  * TRACK RECENTLY VIEWED
  */
-router.post("/recently-viewed", protect, async (req, res, next) => {
+const setWatchedStatus = async (req, res, next) => {
   try {
     const { tvdbId, title, type, image = "", toggle } = req.body;
 
@@ -610,9 +612,10 @@ router.post("/recently-viewed", protect, async (req, res, next) => {
 
     const user = await User.findById(req.user.id);
     const sameMovie = (item) => Number(item.tvdbId) === Number(tvdbId) && item.type === type;
-    const alreadyWatched = user.recentlyViewed.some(sameMovie);
+    const alreadyWatched = user.watchedMovies.some(sameMovie) || user.recentlyViewed.some(sameMovie);
 
     if (toggle && alreadyWatched) {
+      user.watchedMovies = user.watchedMovies.filter((item) => !sameMovie(item));
       user.recentlyViewed = user.recentlyViewed.filter((item) => !sameMovie(item));
       user.moviesWatched = Math.max(0, (user.moviesWatched || 0) - 1);
       await recordActivity(user);
@@ -624,8 +627,8 @@ router.post("/recently-viewed", protect, async (req, res, next) => {
       return res.json({ message: "Already watched", title, watched: true });
     }
 
-    user.recentlyViewed.unshift({ tvdbId, title, type, image, viewedAt: new Date() });
-    user.recentlyViewed = user.recentlyViewed.slice(0, 50);
+    user.watchedMovies.unshift({ tvdbId, title, type, image, watchedAt: new Date() });
+    user.watchedMovies = user.watchedMovies.slice(0, 500);
     user.moviesWatched = (user.moviesWatched || 0) + 1;
 
     await recordActivity(user);
@@ -633,7 +636,11 @@ router.post("/recently-viewed", protect, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+};
+
+router.post("/watched", protect, setWatchedStatus);
+// Keep the old endpoint working for already deployed clients.
+router.post("/recently-viewed", protect, setWatchedStatus);
 
 /**
  * CREATE COLLECTION

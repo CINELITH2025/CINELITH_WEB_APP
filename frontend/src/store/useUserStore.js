@@ -97,8 +97,13 @@ const useUserStore = create(
         return applyUser(data);
       },
 
-      updateProfile: async (name, bio) => {
-        const { data } = await api.patch("/users/me", { name, bio });
+      updateProfile: async (name, bio, favoriteGenres, favoriteActors) => {
+        const { data } = await api.patch("/users/me", {
+          name,
+          bio,
+          topGenres: favoriteGenres,
+          topActors: favoriteActors.map((actor) => ({ name: actor }))
+        });
         return applyUser(data);
       },
 
@@ -141,7 +146,7 @@ const useUserStore = create(
 
         await Promise.all(
           (watchedMovies || []).map((movie) =>
-            api.post("/users/recently-viewed", toBackendMovie(movie)).catch(() => null)
+            api.post("/users/watched", toBackendMovie(movie))
           )
         );
 
@@ -398,7 +403,7 @@ const useUserStore = create(
 
       toggleMovieWatched: async (movie) => {
         get().patchLibrary("watchedMovies", movie);
-        await api.post("/users/recently-viewed", { ...toBackendMovie(movie), toggle: true });
+        await api.post("/users/watched", { ...toBackendMovie(movie), toggle: true });
         await get().fetchMe();
       },
 
