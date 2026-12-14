@@ -27,7 +27,7 @@ const Onboarding = () => {
   const searchCatalogPeople = useUserStore((state) => state.searchCatalogPeople);
   const fetchCatalog = useUserStore((state) => state.fetchCatalog);
   const fetchCatalogFilters = useUserStore((state) => state.fetchCatalogFilters);
-  const watchedBrowseOffset = useRef(Math.floor(Math.random() * 280));
+  const watchedBrowseOffset = useRef(0);
   const user = useUserStore((state) => state.user);
   const [catalogMovies, setCatalogMovies] = useState([]);
   const [catalogActors, setCatalogActors] = useState([]);

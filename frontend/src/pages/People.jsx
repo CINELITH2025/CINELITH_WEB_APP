@@ -76,7 +76,7 @@ const PeopleFilterDropdown = ({ label, value, onChange, options, placeholder }) 
 
 const People = () => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const user = useUserStore((state) => state.user);
   const connectUser = useUserStore((state) => state.connectUser);
   const cancelFriendRequest = useUserStore((state) => state.cancelFriendRequest);
@@ -87,17 +87,21 @@ const People = () => {
   const followingIds = user?.following || [];
 
   const [people, setPeople] = useState([]);
-  const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
+  const searchQuery = searchParams.get("q") || "";
+  const setSearchQuery = (value) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set("q", value);
+      else next.delete("q");
+      return next;
+    }, { replace: true });
+  };
   const [selectedGenre, setSelectedGenre] = useState("All");
   const [selectedActor, setSelectedActor] = useState("All");
   const [selectedMovie, setSelectedMovie] = useState("All");
   const [sortByMatch, setSortByMatch] = useState(true);
   const [selectedProfileUser, setSelectedProfileUser] = useState(null);
   const [connectionError, setConnectionError] = useState("");
-
-  useEffect(() => {
-    setSearchQuery(searchParams.get("q") || "");
-  }, [searchParams]);
 
   useEffect(() => {
     if (user?._id) fetchFriendRequests().catch(() => null);
