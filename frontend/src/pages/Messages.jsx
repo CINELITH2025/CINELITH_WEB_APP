@@ -64,7 +64,7 @@ const Messages = () => {
     return {
       id,
       name: friend.name || "Cinephile",
-      avatar: friend.avatar || "/images/actor_1.png",
+      avatar: friend.avatar || "/images/avatar-placeholder.svg",
       role: friend.bio || "Connected cinephile",
       lastText: lastMsg?.share?.title
         ? `Shared ${lastMsg.share.title}`
@@ -146,7 +146,6 @@ const Messages = () => {
                     {/* Avatar with dynamic online indicator */}
                     <div className="relative shrink-0 w-11 h-11 rounded-full overflow-hidden border border-white/10">
                       <img src={c.avatar} alt={c.name} className="w-full h-full object-cover" />
-                      <div className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-background shadow-md"></div>
                     </div>
 
                     <div className="flex-1 min-w-0 flex flex-col">
@@ -182,8 +181,7 @@ const Messages = () => {
           <div className="flex items-center justify-between px-6 py-4.5 border-b border-white/10 bg-black/20 backdrop-blur-md">
             <div className="flex items-center gap-3.5">
               <div className="relative w-11 h-11 rounded-full overflow-hidden border border-white/10">
-                <img src={activeContact?.avatar || "/images/actor_1.png"} alt={activeName} className="w-full h-full object-cover" />
-                <div className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-background shadow-md"></div>
+                <img src={activeContact?.avatar || "/images/avatar-placeholder.svg"} alt={activeName} className="w-full h-full object-cover" />
               </div>
               <div className="flex flex-col">
                 <h3 className="font-black text-sm text-white leading-tight tracking-tight">{activeName}</h3>

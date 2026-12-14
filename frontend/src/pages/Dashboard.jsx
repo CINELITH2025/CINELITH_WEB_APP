@@ -16,7 +16,7 @@ const Dashboard = () => {
   const user = useMemo(() => loggedUser || ({
     name: "Guest",
     username: "",
-    avatar: "/images/actor_1.png",
+    avatar: "/images/avatar-placeholder.svg",
     cinephileScore: 0,
     cinephileLevel: "Newcomer",
     cinephileBreakdown: { wa: 0, eg: 0, ac: 0, rq: 0, dv: 0, ct: 0, cr: 0 },

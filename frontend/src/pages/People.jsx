@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import { Search, ChevronDown, Check, UserPlus, MessageCircle, X, Sparkles, Hourglass, UserCheck } from 'lucide-react';
@@ -76,6 +76,7 @@ const PeopleFilterDropdown = ({ label, value, onChange, options, placeholder }) 
 
 const People = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const user = useUserStore((state) => state.user);
   const connectUser = useUserStore((state) => state.connectUser);
   const cancelFriendRequest = useUserStore((state) => state.cancelFriendRequest);
@@ -86,13 +87,17 @@ const People = () => {
   const followingIds = user?.following || [];
 
   const [people, setPeople] = useState([]);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
   const [selectedGenre, setSelectedGenre] = useState("All");
   const [selectedActor, setSelectedActor] = useState("All");
   const [selectedMovie, setSelectedMovie] = useState("All");
   const [sortByMatch, setSortByMatch] = useState(true);
   const [selectedProfileUser, setSelectedProfileUser] = useState(null);
   const [connectionError, setConnectionError] = useState("");
+
+  useEffect(() => {
+    setSearchQuery(searchParams.get("q") || "");
+  }, [searchParams]);
 
   useEffect(() => {
     if (user?._id) fetchFriendRequests().catch(() => null);

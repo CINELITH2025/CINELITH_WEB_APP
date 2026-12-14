@@ -83,7 +83,7 @@ const TopFiveEditor = () => {
   };
 
   return (
-    <section className="mb-10 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-6">
+    <section className="mb-10 border border-white/10 bg-white/[0.03] p-4 sm:p-6">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 className="text-lg font-black text-white">Edit your Top 5 Movies</h3>
@@ -98,8 +98,8 @@ const TopFiveEditor = () => {
         {Array.from({ length: 5 }, (_, index) => {
           const movie = selected[index];
           return (
-            <div key={movie ? movieKey(movie) : `empty-${index}`} className="min-w-0 rounded-xl border border-[#F5BF26]/35 bg-black/30 p-1.5 sm:p-2 shadow-[0_10px_28px_rgba(0,0,0,0.72),0_0_0_1px_rgba(245,191,38,0.28),0_0_32px_rgba(245,191,38,0.28)]">
-              <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-white/5">
+            <div key={movie ? movieKey(movie) : `empty-${index}`} className="min-w-0 border border-[#F5BF26]/35 bg-black/30 p-1.5 sm:p-2 shadow-[0_10px_28px_rgba(0,0,0,0.72),0_0_0_1px_rgba(245,191,38,0.28),0_0_32px_rgba(245,191,38,0.28)]">
+              <div className="relative aspect-[2/3] overflow-hidden bg-white/5">
                 {movie ? <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-[10px] text-gray-500">Add a movie</span>}
               </div>
               <p className="mt-2 line-clamp-2 min-h-8 text-[9px] font-bold leading-tight text-white sm:text-xs">{movie?.title || "Empty slot"}</p>
@@ -124,7 +124,7 @@ const TopFiveEditor = () => {
         {visibleResults.slice(0, 9).map((movie) => {
           const selectedAlready = selected.some((item) => movieKey(item) === movieKey(movie));
           return <button key={movieKey(movie)} type="button" onClick={() => addMovie(movie)} disabled={selectedAlready || selected.length === 5} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] p-2 text-left hover:border-[#F5BF26]/40 disabled:cursor-not-allowed disabled:opacity-40">
-            <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="h-14 w-10 shrink-0 rounded object-cover" />
+            <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="h-14 w-10 shrink-0 object-cover" />
             <span className="line-clamp-2 text-xs font-bold text-white">{movie.title}</span>
           </button>;
         })}

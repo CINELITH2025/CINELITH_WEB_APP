@@ -4,13 +4,16 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import MoviePoster from "../components/ui/MoviePoster";
 import useUserStore from "../store/useUserStore";
+import { mapPerson } from "../lib/mapUser";
 
 const SearchResults = () => {
   const [params] = useSearchParams();
   const query = params.get("q") || "";
   const searchUniversal = useUserStore((state) => state.searchUniversal);
-  const [searchState, setSearchState] = useState({ query: "", results: { titles: [], people: [] }, error: "" });
-  const results = searchState.query === query ? searchState.results : { titles: [], people: [] };
+  const searchUsers = useUserStore((state) => state.searchPeople);
+  const isAuthenticated = useUserStore((state) => state.isAuthenticated);
+  const [searchState, setSearchState] = useState({ query: "", results: { titles: [], people: [], users: [] }, error: "" });
+  const results = searchState.query === query ? searchState.results : { titles: [], people: [], users: [] };
   const loading = Boolean(query.trim()) && searchState.query !== query;
   const error = searchState.query === query ? searchState.error : "";
 
@@ -18,11 +21,18 @@ const SearchResults = () => {
     let cancelled = false;
     if (!query.trim()) return undefined;
     const requestedQuery = query.trim();
-    searchUniversal(requestedQuery).then((data) => {
-      if (!cancelled) setSearchState({ query, results: { titles: data.titles || [], people: data.people || [] }, error: "" });
-    }).catch(() => { if (!cancelled) setSearchState({ query, results: { titles: [], people: [] }, error: "Search is temporarily unavailable." }); });
+    Promise.all([
+      searchUniversal(requestedQuery),
+      isAuthenticated ? searchUsers(requestedQuery).catch(() => []) : Promise.resolve([])
+    ]).then(([data, users]) => {
+      if (!cancelled) setSearchState({
+        query,
+        results: { titles: data.titles || [], people: data.people || [], users: users.map(mapPerson) },
+        error: ""
+      });
+    }).catch(() => { if (!cancelled) setSearchState({ query, results: { titles: [], people: [], users: [] }, error: "Search is temporarily unavailable." }); });
     return () => { cancelled = true; };
-  }, [query, searchUniversal]);
+  }, [query, searchUniversal, searchUsers, isAuthenticated]);
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -54,6 +64,16 @@ const SearchResults = () => {
               </div>
               {!results.people.length && <p className="text-sm text-gray-500">No matching people.</p>}
             </section>
+            {isAuthenticated && <section className="mt-12">
+              <h2 className="text-xl font-bold text-white mb-5">Cinephiles <span className="text-gray-500 text-sm">({results.users.length})</span></h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+                {results.users.map((person) => <Link key={person._id} to={`/people?q=${encodeURIComponent(person.name)}`} className="flex items-center gap-3 border border-white/10 bg-white/[0.03] p-3 hover:border-[#F5BF26]/40">
+                  <img src={person.avatar} alt="" className="w-12 h-12 rounded-full object-cover" />
+                  <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{person.name}</span><span className="block truncate text-xs text-gray-500">{person.handle}</span></span>
+                </Link>)}
+              </div>
+              {!results.users.length && <p className="text-sm text-gray-500">No matching cinephiles.</p>}
+            </section>}
           </>
         )}
       </main>

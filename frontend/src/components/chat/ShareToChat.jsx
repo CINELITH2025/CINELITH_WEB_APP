@@ -63,7 +63,7 @@ const ShareToChat = ({ open, onClose, payload }) => {
                 className="flex items-center gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 hover:border-[#F5BF26]/40 text-left"
               >
                 <img
-                  src={friend.avatar || "/images/actor_1.png"}
+                  src={friend.avatar || "/images/avatar-placeholder.svg"}
                   alt={friend.name}
                   className="w-10 h-10 rounded-full object-cover"
                 />

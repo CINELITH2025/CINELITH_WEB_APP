@@ -16,8 +16,21 @@ export const connectSocket = (handleMessage) => {
     socket.disconnect();
   }
 
+  // Vercel functions cannot host a persistent Socket.IO server. In production,
+  // only connect when a separately hosted socket server is explicitly configured;
+  // chat uses its authenticated REST endpoints otherwise.
   const socketUrl = import.meta.env.VITE_SOCKET_URL ||
-    (import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, "") : undefined);
+    (!import.meta.env.PROD && import.meta.env.VITE_API_URL
+      ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, "")
+      : undefined);
+  if (!socketUrl && import.meta.env.PROD) return null;
+  if (import.meta.env.PROD && typeof window !== "undefined") {
+    try {
+      if (new URL(socketUrl, window.location.origin).host === window.location.host) return null;
+    } catch {
+      return null;
+    }
+  }
 
   socket = io(socketUrl, {
     auth: { token: getToken() },

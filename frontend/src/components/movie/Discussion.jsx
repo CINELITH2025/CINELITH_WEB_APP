@@ -192,7 +192,7 @@ const Discussion = ({ comments = [], movieId, movieTitle, commentsLoading = fals
 
       <div className="flex gap-4 items-start mb-8 bg-white/5 border border-white/10 p-6 rounded-2xl shadow-xl">
         <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-white/20">
-          <img src={user?.avatar || "/images/actor_1.png"} alt="User avatar" className="w-full h-full object-cover" />
+          <img src={user?.avatar || "/images/avatar-placeholder.svg"} alt="User avatar" className="w-full h-full object-cover" />
         </div>
         <div className="flex-1 flex flex-col gap-4">
           <textarea
