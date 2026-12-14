@@ -109,7 +109,49 @@ const scoreHit = (hit, title, year) => {
 const PLACEHOLDER = "missing/movie.jpg";
 const detailCache = new Map();
 const DETAIL_TTL = 60 * 60 * 1000;
+const translationCache = new Map();
+const TRANSLATION_TTL = 24 * 60 * 60 * 1000;
 let genreCache = null;
+
+const getTvdbTranslation = async (mediaType, id) => {
+  const key = `${mediaType}:${id}`;
+  const cached = translationCache.get(key);
+  if (cached && Date.now() - cached.at < TRANSLATION_TTL) return cached.value;
+  const endpoint = mediaType === "series" ? "series" : "movies";
+  try {
+    const response = await tvdbGet(`/${endpoint}/${id}/translations/eng`);
+    const value = response?.data?.data || {};
+    if (translationCache.size >= 1000) translationCache.delete(translationCache.keys().next().value);
+    translationCache.set(key, { at: Date.now(), value });
+    return value;
+  } catch {
+    if (translationCache.size >= 1000) translationCache.delete(translationCache.keys().next().value);
+    translationCache.set(key, { at: Date.now(), value: {} });
+    return {};
+  }
+};
+
+export const localizeTvdbHits = async (hits = [], maxTitles = 24, force = false) => {
+  const results = hits.slice(0, maxTitles);
+  let next = 0;
+  const worker = async () => {
+    while (next < results.length) {
+      const index = next++;
+      const hit = results[index];
+      const rawTitle = String(hit.name || hit.title || "");
+      const containsNonLatinScript = /[^\p{Script=Latin}\p{Number}\p{Punctuation}\p{Separator}]/u.test(rawTitle);
+      if (!force && !containsNonLatinScript) continue;
+      const type = ["series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) ? "series" : "movie";
+      const id = tvdbIdOf(hit);
+      if (!id) continue;
+      const translation = await getTvdbTranslation(type, id);
+      const title = String(translation.name || "").trim();
+      if (title) results[index] = { ...hit, name: title, title };
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, results.length) }, worker));
+  return results;
+};
 
 const tvdbIdOf = (hit) =>
   Number(hit?.tvdb_id || hit?.id || String(hit?.objectID || "").replace(/\D/g, "")) || null;
@@ -210,11 +252,11 @@ const getTvdbTitleDetails = async (mediaType, tvdbId) => {
     const endpoint = mediaType === "series" ? "series" : "movies";
     const [extRes, trRes] = await Promise.all([
       tvdbGet(`/${endpoint}/${id}/extended`),
-      tvdbGet(`/${endpoint}/${id}/translations/eng`).catch(() => null)
+      getTvdbTranslation(mediaType, id)
     ]);
     const data = extRes?.data?.data;
     if (!data) return null;
-    const translation = trRes?.data?.data || {};
+    const translation = trRes || {};
     const characters = data.characters || [];
     const actors = peopleOfRole(characters, "Actor");
     const rating = (data.contentRatings || []).find((row) => row.country === "usa") || data.contentRatings?.[0];
@@ -420,9 +462,14 @@ export const listTvdbMovies = async ({
       limit: 50,
       ...(year ? { year: String(year) } : {})
     });
-    let hits = dedupeTvdbHits((res?.data?.data || []).filter((hit) =>
+    let rawHits = dedupeTvdbHits((res?.data?.data || []).filter((hit) =>
       matchesSearchTerms(hit.name || hit.title, needle)
     ));
+    if (!rawHits.length) {
+      const translated = await localizeTvdbHits(dedupeTvdbHits(res?.data?.data || []), 24, true);
+      rawHits = dedupeTvdbHits(translated.filter((hit) => matchesSearchTerms(hit.name || hit.title, needle)));
+    }
+    let hits = rawHits;
     if (year) {
       hits = hits.filter((hit) => String(hit.year || (hit.first_air_time || "").slice(0, 4)) === String(year));
     }
@@ -430,7 +477,9 @@ export const listTvdbMovies = async ({
     if (sort === "year") hits.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
     else if (sort === "alpha") hits.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
     const total = hits.length;
-    const movies = hits.slice(skip, skip + take).map((hit) => toClientTvdbMovie(hit, { type: mediaType }));
+    const page = hits.slice(skip, skip + take);
+    const translatedPage = await localizeTvdbHits(page, page.length);
+    const movies = translatedPage.map((hit) => toClientTvdbMovie(hit, { type: mediaType }));
     return { total, movies };
   }
 
@@ -446,7 +495,9 @@ export const listTvdbMovies = async ({
   const res = await tvdbGet(`/${endpoint}/filter`, params);
   const rows = dedupeTvdbHits(res?.data?.data || []);
   const start = skip % 500;
-  const movies = rows.slice(start, start + take).map((hit) => toClientTvdbMovie(hit, { type: mediaType }));
+  const pageMovies = rows.slice(start, start + take);
+  const localizedPage = await localizeTvdbHits(pageMovies, pageMovies.length);
+  const movies = localizedPage.map((hit) => toClientTvdbMovie(hit, { type: mediaType }));
   return { total: res?.data?.links?.total_items || rows.length, movies };
 };
 

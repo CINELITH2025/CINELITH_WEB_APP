@@ -23,7 +23,8 @@ const MovieDetails = () => {
   const [commentsLoadedKey, setCommentsLoadedKey] = useState("");
   const [commentsError, setCommentsError] = useState("");
   const [commentsRetry, setCommentsRetry] = useState(0);
-  const commentsKey = `${id}:${isSeries}:${commentsRetry}`;
+  const commentMovieId = loadedId === id ? (movie?.tvdbId || movie?.id || id) : id;
+  const commentsKey = `${commentMovieId}:${isSeries}:${commentsRetry}`;
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -56,9 +57,9 @@ const MovieDetails = () => {
   }, [id, isSeries, source, fetchCatalogMovie, fetchCatalogSeries]);
 
   useEffect(() => {
-    if (!id || id === "undefined" || id === "null") return;
+    if (!commentMovieId || commentMovieId === "undefined" || commentMovieId === "null") return;
     let cancelled = false;
-    (isSeries ? Promise.resolve([]) : fetchMovieComments(id))
+    (isSeries ? Promise.resolve([]) : fetchMovieComments(commentMovieId))
       .then((liveComments) => {
         if (cancelled) return;
         setComments(Array.isArray(liveComments) ? liveComments : []);
@@ -72,7 +73,7 @@ const MovieDetails = () => {
         setCommentsLoadedKey(commentsKey);
       });
     return () => { cancelled = true; };
-  }, [id, isSeries, fetchMovieComments, commentsRetry, commentsKey]);
+  }, [commentMovieId, isSeries, fetchMovieComments, commentsRetry, commentsKey]);
 
   const commentsLoading = commentsLoadedKey !== commentsKey;
   const visibleCommentsError = commentsLoading ? "" : commentsError;
@@ -104,7 +105,7 @@ const MovieDetails = () => {
             <CastAndCrew cast={visibleMovie.cast || []} />
             {!isSeries && <Discussion
               comments={comments}
-              movieId={visibleMovie.id}
+              movieId={commentMovieId}
               movieTitle={visibleMovie.title}
               commentsLoading={commentsLoading}
               commentsError={visibleCommentsError}

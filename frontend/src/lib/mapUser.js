@@ -2,7 +2,8 @@ export const toBackendMovieType = (type) =>
   type === "tv" || type === "series" ? "series" : "movie";
 
 export const toBackendMovie = (movie) => ({
-  tvdbId: Number(movie.tvdbId) || 0,
+  // Do not silently send a MovieLens ID in TVDB's ID field.
+  tvdbId: Number(movie.tvdbId || (!movie.movieId ? movie.id : 0)) || 0,
   title: movie.title || movie.name,
   type: toBackendMovieType(movie.type),
   image: movie.image || movie.poster || ""
@@ -16,12 +17,24 @@ export const toBackendActor = (actor) => {
   };
 };
 
+export const movieDetailsPath = (movie = {}) => {
+  const type = movie.type === "series" || movie.type === "tv" ? "series" : "movie";
+  const tvdbId = Number(movie.tvdbId) || null;
+  const movieLensId = Number(movie.movieId) || null;
+  const id = tvdbId || Number(movie.id) || movie.id || movieLensId;
+  if (!id) return "/explore";
+  if (type === "series") return `/series/${id}`;
+  return tvdbId || !movieLensId ? `/movie/${id}` : `/movie/${movieLensId}?source=ml`;
+};
+
 export const mapMovie = (movie = {}) => {
-  const id = Number(movie.tvdbId || movie.movieId || movie.id) || movie.id;
+  const tvdbId = Number(movie.tvdbId) || null;
+  const movieId = Number(movie.movieId) || null;
+  const id = tvdbId || Number(movie.id) || movie.id || movieId;
   return {
     id,
-    tvdbId: id,
-    movieId: id,
+    tvdbId,
+    movieId,
     title: movie.title || movie.name || "Untitled",
     type: movie.type === "series" ? "tv" : movie.type || "movie",
     year: movie.year || "",
@@ -35,7 +48,7 @@ export const mapMovie = (movie = {}) => {
 };
 
 export const resolveAvatarUrl = (value) => {
-  if (!value) return "/images/actor_1.png";
+  if (!value) return "/images/avatar-placeholder.svg";
   if (!value.startsWith("/api/")) return value;
   const configuredApi = import.meta.env.VITE_API_URL || "";
   const origin = /^https?:\/\//i.test(configuredApi)
@@ -46,6 +59,10 @@ export const resolveAvatarUrl = (value) => {
 
 export const mapUser = (raw) => {
   if (!raw) return null;
+  const watchedMovies = [...(raw.watchedMovies || []), ...(raw.recentlyViewed || [])]
+    .filter((movie, index, rows) => rows.findIndex((row) =>
+      Number(row.tvdbId) === Number(movie.tvdbId) && row.type === movie.type
+    ) === index);
 
   const friends = (raw.friends || []).map((friend) =>
     typeof friend === "object"
@@ -56,7 +73,7 @@ export const mapUser = (raw) => {
           avatar: resolveAvatarUrl(friend.avatar),
           bio: friend.bio || ""
         }
-      : { _id: String(friend), name: "Cinephile", avatar: "/images/actor_1.png" }
+      : { _id: String(friend), name: "Cinephile", avatar: "/images/avatar-placeholder.svg" }
   );
 
   const username = raw.username
@@ -78,7 +95,7 @@ export const mapUser = (raw) => {
     favoriteMovies: (raw.favoriteMovies?.length ? raw.favoriteMovies : raw.topMovies || []).map(mapMovie),
     topMovies: (raw.topMovies || []).map(mapMovie),
     watchlist: (raw.watchlist || []).map(mapMovie),
-    watchedMovies: (raw.recentlyViewed || []).map(mapMovie),
+    watchedMovies: watchedMovies.map(mapMovie),
     favoriteActors: (raw.topActors || []).map((actor) => actor.name || actor),
     favoriteGenres: raw.topGenres || [],
     topGenres: raw.topGenres || [],
@@ -86,7 +103,7 @@ export const mapUser = (raw) => {
       const movie = mapMovie(rating);
       return {
         id: movie.id,
-        tvdbId: movie.id,
+        tvdbId: movie.tvdbId,
         title: movie.title,
         rating: rating.rating,
         image: movie.image
@@ -96,7 +113,8 @@ export const mapUser = (raw) => {
       const movie = mapMovie(review);
       return {
         id: movie.id,
-        movieId: movie.id,
+        movieId: movie.movieId,
+        tvdbId: movie.tvdbId,
         title: movie.title,
         text: review.content || review.text || "",
         date: review.createdAt || review.date,

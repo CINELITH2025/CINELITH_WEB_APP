@@ -67,7 +67,7 @@ const matchMovie = (query) => {
   return contains ? byId.get(contains.movieId) : null;
 };
 
-export const findCatalogMovie = ({ title, movieId, tvdbId } = {}) => {
+export const findCatalogMovie = ({ title, movieId, tvdbId, year } = {}) => {
   const { raw, byId } = loadIndex();
   if (tvdbId != null) {
     const byTvdb = (raw.movies || []).find((movie) => Number(movie.tvdbId) === Number(tvdbId));
@@ -77,7 +77,16 @@ export const findCatalogMovie = ({ title, movieId, tvdbId } = {}) => {
     const byMovieId = byId.get(Number(movieId));
     if (byMovieId) return byMovieId;
   }
-  if (title) return matchMovie(title);
+  if (title) {
+    const needle = String(title).trim().toLowerCase();
+    const exact = (raw.movies || []).filter((movie) => String(movie.title || "").trim().toLowerCase() === needle);
+    if (year) {
+      const matchingYear = exact.find((movie) => String(movie.year || "") === String(year));
+      if (matchingYear) return matchingYear;
+    }
+    if (exact.length) return exact[0];
+    return matchMovie(title);
+  }
   return null;
 };
 
@@ -113,7 +122,8 @@ export const hydrateLibraryMovie = (item = {}) => {
   try {
     const requestedId = item.tvdbId ?? item.movieId ?? item.id;
     if (item.type === "series" || item.type === "tv") {
-      return { ...item, id: requestedId, tvdbId: requestedId, image: item.image || item.poster || "", poster: item.poster || item.image || "" };
+      const catalogId = item.tvdbId ?? item.id ?? item.movieId;
+      return { ...item, id: catalogId, tvdbId: item.tvdbId || null, image: item.image || item.poster || "", poster: item.poster || item.image || "" };
     }
 
     const title = String(item.title || item.name || "").trim();
@@ -121,7 +131,7 @@ export const hydrateLibraryMovie = (item = {}) => {
     let found = item.tvdbId ? findCatalogMovie({ tvdbId: item.tvdbId }) : null;
     if (found && title && normalizeTitle(found.title) !== normalizeTitle(title)) found = null;
     if (!found && title) {
-      const titleMatch = findCatalogMovie({ title });
+      const titleMatch = findCatalogMovie({ title, year: item.year });
       if (titleMatch && normalizeTitle(titleMatch.title) === normalizeTitle(title)) found = titleMatch;
     }
     if (!found && !item.tvdbId) {
@@ -131,7 +141,7 @@ export const hydrateLibraryMovie = (item = {}) => {
     if (!found) return { ...item, id: requestedId, image: item.image || item.poster || "", poster: item.poster || item.image || "" };
     return {
       ...item,
-      tvdbId: found.tvdbId || found.movieId,
+      tvdbId: found.tvdbId || null,
       movieId: found.movieId,
       id: found.tvdbId || found.movieId,
       title: found.title || title,

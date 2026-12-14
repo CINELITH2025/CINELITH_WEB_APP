@@ -20,7 +20,8 @@ import {
   dedupeTvdbHits,
   listTvdbMovies,
   tvdbSearchPeople,
-  tvdbCatalogFilters
+  tvdbCatalogFilters,
+  localizeTvdbHits
 } from "../services/tvdb.service.js";
 import { attachScores, attachScoresMany } from "../services/rating.service.js";
 import { applyStreak, refreshCinephileScore } from "../services/cinephile-score.service.js";
@@ -66,7 +67,9 @@ router.get("/search", async (req, res) => {
   };
   try {
     const [hits, people] = await Promise.all([tvdbSearch(query), tvdbSearchPeople(query)]);
-    const titles = dedupeTvdbHits(hits.filter((hit) => ["movie", "series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) && matchesQuery(hit.name || hit.title)))
+    const titleHits = dedupeTvdbHits(hits.filter((hit) => ["movie", "series", "tv", "show"].includes(String(hit.type || "").toLowerCase())));
+    const localizedTitleHits = await localizeTvdbHits(titleHits, 12, true);
+    const titles = localizedTitleHits.filter((hit) => matchesQuery(hit.name || hit.title))
       .map((hit) => ({
         ...toClientTvdbMovie(hit, { type: ["series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) ? "series" : "movie" }),
         type: ["series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) ? "series" : "movie"
@@ -225,15 +228,15 @@ router.get("/movies/:id/comments", async (req, res, next) => {
       .lean();
     const authorIds = [...new Set(comments.map((comment) => String(comment.userId)).filter(mongoose.isValidObjectId))];
     const authors = await User.find({ _id: { $in: authorIds } }).select("_id avatar").lean();
-    const avatarByUserId = new Map(authors.map((author) => [String(author._id), author.avatar || "/images/actor_1.png"]));
+    const avatarByUserId = new Map(authors.map((author) => [String(author._id), author.avatar || "/images/avatar-placeholder.svg"]));
     const currentAvatars = comments.map((comment) => {
       const userId = String(comment.userId);
       const savedAvatar = String(comment.avatar || "");
       return {
         ...comment,
         avatar: avatarByUserId.get(userId) || (savedAvatar.startsWith("/api/users/avatar/")
-          ? "/images/actor_1.png"
-          : savedAvatar || "/images/actor_1.png")
+          ? "/images/avatar-placeholder.svg"
+          : savedAvatar || "/images/avatar-placeholder.svg")
       };
     });
     res.json({ comments: nestComments(currentAvatars) });
@@ -267,7 +270,7 @@ router.post("/movies/:id/comments", protect, async (req, res, next) => {
       movieId,
       userId: req.user.id,
       userName: author?.name || "Cinephile",
-      avatar: author?.avatar || "/images/actor_1.png",
+      avatar: author?.avatar || "/images/avatar-placeholder.svg",
       text,
       parentId
     });
@@ -308,7 +311,7 @@ router.post("/movies/:id/comments/:commentId/like", protect, async (req, res, ne
     }
     await comment.save();
     const author = await User.findById(comment.userId).select("avatar").lean();
-    res.json(serializeComment({ ...comment.toObject(), avatar: author?.avatar || "/images/actor_1.png" }));
+    res.json(serializeComment({ ...comment.toObject(), avatar: author?.avatar || "/images/avatar-placeholder.svg" }));
   } catch (err) {
     next(err);
   }

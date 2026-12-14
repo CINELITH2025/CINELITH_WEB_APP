@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import MoviePoster from "../components/ui/MoviePoster";
+import { movieDetailsPath } from "../lib/mapUser";
 import TopFiveEditor from "../components/dashboard/TopFiveEditor";
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
@@ -64,7 +65,9 @@ const Profile = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editName, setEditName] = useState(user?.name || "");
   const [editBio, setEditBio] = useState(user?.bio || "");
-  const [editAvatar, setEditAvatar] = useState(user?.avatar || "/images/actor_1.png");
+  const [editGenres, setEditGenres] = useState((user?.favoriteGenres || []).join(", "));
+  const [editActors, setEditActors] = useState((user?.favoriteActors || []).join(", "));
+  const [editAvatar, setEditAvatar] = useState(user?.avatar || "/images/avatar-placeholder.svg");
   const [selectedAvatarFile, setSelectedAvatarFile] = useState(null);
   const [removeAvatarRequested, setRemoveAvatarRequested] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -125,7 +128,12 @@ const Profile = () => {
     try {
       if (selectedAvatarFile) await uploadAvatar(selectedAvatarFile);
       else if (removeAvatarRequested) await removeAvatar();
-      await updateProfile(editName, editBio);
+      await updateProfile(
+        editName,
+        editBio,
+        editGenres.split(",").map((value) => value.trim()).filter(Boolean),
+        editActors.split(",").map((value) => value.trim()).filter(Boolean)
+      );
       setSelectedAvatarFile(null);
       setRemoveAvatarRequested(false);
       setIsEditModalOpen(false);
@@ -277,7 +285,9 @@ const Profile = () => {
                     onClick={() => {
                       setEditName(user.name);
                       setEditBio(user.bio);
-                      setEditAvatar(user.avatar || "/images/actor_1.png");
+                      setEditGenres((user.favoriteGenres || []).join(", "));
+                      setEditActors((user.favoriteActors || []).join(", "));
+                      setEditAvatar(user.avatar || "/images/avatar-placeholder.svg");
                       setSelectedAvatarFile(null);
                       setRemoveAvatarRequested(false);
                       setProfileError("");
@@ -356,7 +366,7 @@ const Profile = () => {
                   {user.favoriteMovies.map((item, idx) => (
                     <Link
                       key={item.id || idx}
-                      to={item.id ? `/${['series', 'tv'].includes(item.type) ? 'series' : 'movie'}/${item.id}` : '/explore'}
+                      to={movieDetailsPath(item)}
                       className="flex flex-col group"
                     >
                       <div className="aspect-[2/3] rounded-xl overflow-hidden border border-white/10 bg-white/5 cursor-pointer shadow-xl hover:border-[#F5BF26]/40 transition-all duration-300 relative">
@@ -383,7 +393,7 @@ const Profile = () => {
                   {user.watchlist.map((item, idx) => (
                     <Link
                       key={item.id || idx}
-                      to={item.id ? `/${['series', 'tv'].includes(item.type) ? 'series' : 'movie'}/${item.id}` : '/explore'}
+                      to={movieDetailsPath(item)}
                       className="flex flex-col group"
                     >
                       <div className="aspect-[2/3] rounded-xl overflow-hidden border border-white/10 bg-white/5 cursor-pointer shadow-xl hover:border-[#F5BF26]/40 transition-all duration-300 relative">
@@ -408,7 +418,7 @@ const Profile = () => {
               user.reviews && user.reviews.length > 0 ? (
                 <div className="flex flex-col gap-4 mb-12">
                   {user.reviews.map((rev, idx) => {
-                    const movieId = rev.movieId || rev.id;
+                    const movieId = rev.tvdbId || rev.movieId || rev.id;
                     const userRating = rev.rating || user.ratings?.find((r) => String(r.id) === String(movieId))?.rating;
                     const dateLabel = rev.date
                       ? new Date(rev.date).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
@@ -418,7 +428,7 @@ const Profile = () => {
                       <div key={`${movieId || "review"}-${idx}`} className="bg-white/5 border border-white/10 rounded-2xl p-5 flex gap-4 hover:border-white/20 transition-all">
                         {rev.image && (
                           <Link
-                            to={movieId ? `/movie/${movieId}` : "/explore"}
+                            to={movieDetailsPath(rev)}
                             className="w-16 h-24 rounded-lg overflow-hidden shrink-0 border border-white/10 bg-white/5 cursor-pointer"
                           >
                             <img src={rev.image} alt={rev.title} className="w-full h-full object-cover" />
@@ -428,7 +438,7 @@ const Profile = () => {
                           <div>
                             <div className="flex items-center justify-between gap-2">
                               <Link
-                                to={movieId ? `/movie/${movieId}` : "/explore"}
+                                to={movieDetailsPath(rev)}
                                 className="font-extrabold text-white text-base hover:text-[#F5BF26] transition-colors cursor-pointer"
                               >
                                 {rev.title || (movieId ? `Movie #${movieId}` : "Untitled")}
@@ -554,7 +564,7 @@ const Profile = () => {
                         <div className="grid grid-cols-3 sm:grid-cols-6 gap-4 mb-6">
                           {list.movies.map((movie) => (
                             <div key={movie.id} className="relative aspect-[2/3] rounded-xl overflow-hidden bg-white/5 border border-white/5 group shadow-lg">
-                              <Link to={movie.id ? `/${['series', 'tv'].includes(movie.type) ? 'series' : 'movie'}/${movie.id}` : '/explore'} className="block w-full h-full">
+                              <Link to={movieDetailsPath(movie)} className="block w-full h-full">
                                 <MoviePoster src={movie.image || movie.poster} alt={movie.title} id={movie.id} className="w-full h-full object-cover" />
                               </Link>
                               <div className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2 pointer-events-none">
@@ -667,7 +677,7 @@ const Profile = () => {
       {/* === GLASSMORPHIC EDIT PROFILE MODAL === */}
       {isEditModalOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#121016]/95 border border-white/15 w-full max-w-[460px] rounded-3xl p-7 shadow-2xl relative animate-in fade-in zoom-in duration-200 text-left">
+          <div className="bg-[#121016]/95 border border-white/15 w-full max-w-[460px] max-h-[90vh] overflow-y-auto rounded-3xl p-7 shadow-2xl relative animate-in fade-in zoom-in duration-200 text-left">
             <button 
               onClick={() => setIsEditModalOpen(false)}
               className="absolute top-5 right-5 p-2 rounded-full hover:bg-white/10 text-gray-400 hover:text-white transition-colors cursor-pointer"
@@ -684,7 +694,7 @@ const Profile = () => {
               {/* Profile image upload */}
               <div className="flex items-center gap-4">
                 <div className="h-20 w-20 overflow-hidden rounded-full border-2 border-[#F5BF26]/40 bg-white/5">
-                  <img src={editAvatar || "/images/actor_1.png"} alt="Profile image preview" className="h-full w-full object-cover" />
+                  <img src={editAvatar || "/images/avatar-placeholder.svg"} alt="Profile image preview" className="h-full w-full object-cover" />
                 </div>
                 <div className="flex flex-col gap-2">
                   <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-white hover:bg-white/5">
@@ -694,11 +704,11 @@ const Profile = () => {
                   </label>
                   <span className="text-[10px] text-gray-500">JPEG, PNG, or WebP · up to 10 MB</span>
                   {isPreparingAvatar && <span className="text-[10px] text-[#F5BF26]">Preparing image…</span>}
-                  {(user.hasUploadedAvatar || (user.avatar && user.avatar !== "/images/actor_1.png") || selectedAvatarFile) && (
+                  {(user.hasUploadedAvatar || (user.avatar && user.avatar !== "/images/avatar-placeholder.svg") || selectedAvatarFile) && (
                     <button type="button" onClick={() => {
                       setSelectedAvatarFile(null);
                       setRemoveAvatarRequested(true);
-                      setEditAvatar("/images/actor_1.png");
+                      setEditAvatar("/images/avatar-placeholder.svg");
                       setProfileError("");
                     }} className="self-start text-[11px] text-gray-400 underline hover:text-white">
                       Remove photo
@@ -730,16 +740,16 @@ const Profile = () => {
                 />
               </div>
 
-              {/* Future Enhancements Notices */}
-              <div className="flex flex-col gap-2 bg-white/5 border border-white/5 p-4 rounded-xl text-xs text-gray-500">
-                <div className="flex justify-between items-center">
-                  <span>Favourite Genres</span>
-                  <span className="text-[9px] font-black text-[#F5BF26] bg-[#F5BF26]/10 px-2 py-0.5 rounded uppercase tracking-wider">Future</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Favourite Actors</span>
-                  <span className="text-[9px] font-black text-[#F5BF26] bg-[#F5BF26]/10 px-2 py-0.5 rounded uppercase tracking-wider">Future</span>
-                </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Favourite Genres</label>
+                <input type="text" value={editGenres} onChange={(event) => setEditGenres(event.target.value)} placeholder="Drama, Comedy, Thriller" className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-[#F5BF26]/40 text-sm text-white placeholder:text-gray-600" />
+                <span className="text-[10px] text-gray-600">Separate up to five genres with commas.</span>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Favourite Actors</label>
+                <input type="text" value={editActors} onChange={(event) => setEditActors(event.target.value)} placeholder="Actor names, separated by commas" className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 focus:outline-none focus:border-[#F5BF26]/40 text-sm text-white placeholder:text-gray-600" />
+                <span className="text-[10px] text-gray-600">Separate up to five actor names with commas.</span>
               </div>
 
               {profileError && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{profileError}</p>}
