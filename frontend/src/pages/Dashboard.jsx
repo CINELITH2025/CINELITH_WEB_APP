@@ -7,6 +7,7 @@ import CinephileScoreCard from '../components/dashboard/CinephileScoreCard';
 import Rankings from '../components/dashboard/Rankings';
 import useUserStore from '../store/useUserStore';
 import { Sparkles } from 'lucide-react';
+import { getFavoriteDirector } from '../lib/mapUser';
 
 const Dashboard = () => {
   const isAuthenticated = useUserStore((state) => state.isAuthenticated);
@@ -37,7 +38,7 @@ const Dashboard = () => {
   const persona = useMemo(() => {
     return {
       topActor: user.favoriteActors?.[0] || "—",
-      topDirector: user.favoriteMovies?.[0]?.director || "—",
+      topDirector: getFavoriteDirector(user.watchedMovies),
       topGenre: user.favoriteGenres?.[0] || "—"
     };
   }, [user]);
@@ -81,7 +82,7 @@ const Dashboard = () => {
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               {/* Top Actor */}
               <div className="bg-white/5 border border-white/10 rounded-2xl p-5 hover:border-[#F5BF26]/30 transition-colors shadow-lg flex flex-col justify-between">
                 <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider block mb-2">Favorite Actor</span>
@@ -93,10 +94,10 @@ const Dashboard = () => {
 
               {/* Top Director */}
               <div className="bg-white/5 border border-white/10 rounded-2xl p-5 hover:border-[#F5BF26]/30 transition-colors shadow-lg flex flex-col justify-between">
-                <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider block mb-2">Top Director</span>
+                <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider block mb-2">Favourite Director</span>
                 <div>
-                  <span className="text-base font-extrabold text-white block truncate">{persona.topDirector}</span>
-                  <span className="text-[10px] text-gray-500 mt-0.5 block">From your favorite titles</span>
+                  <span className="text-base font-extrabold text-white block truncate">{persona.topDirector?.name || "—"}</span>
+                  <span className="text-[10px] text-gray-500 mt-0.5 block">{persona.topDirector ? `Director on ${persona.topDirector.count} watched films` : "From watched films with director credits"}</span>
                 </div>
               </div>
 
@@ -104,8 +105,16 @@ const Dashboard = () => {
               <div className="bg-white/5 border border-white/10 rounded-2xl p-5 hover:border-[#F5BF26]/30 transition-colors shadow-lg flex flex-col justify-between">
                 <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider block mb-2">Media Logged</span>
                 <div>
-                  <span className="text-2xl font-black text-[#F5BF26] block">{user.watchedMovies?.length || 0}</span>
-                  <span className="text-[10px] text-gray-500 mt-0.5 block">Watched count</span>
+                  <span className="text-2xl font-black text-[#F5BF26] block">{user.moviesWatched || 0}</span>
+                  <span className="text-[10px] text-gray-500 mt-0.5 block">Movies watched</span>
+                </div>
+              </div>
+
+              <div className="bg-white/5 border border-white/10 rounded-2xl p-5 hover:border-[#F5BF26]/30 transition-colors shadow-lg flex flex-col justify-between">
+                <span className="text-[9px] text-gray-500 font-bold uppercase tracking-wider block mb-2">Series Watched</span>
+                <div>
+                  <span className="text-2xl font-black text-[#F5BF26] block">{user.seriesWatched || 0}</span>
+                  <span className="text-[10px] text-gray-500 mt-0.5 block">TV series logged</span>
                 </div>
               </div>
 

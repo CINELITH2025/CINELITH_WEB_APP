@@ -606,18 +606,30 @@ router.post("/review", protect, async (req, res, next) => {
  */
 const setWatchedStatus = async (req, res, next) => {
   try {
-    const { tvdbId, title, type, image = "", toggle } = req.body;
+    const { tvdbId, title, type, director = "", image = "", toggle } = req.body;
 
     if (!userFieldsValid(tvdbId, title, type, res)) return;
 
     const user = await User.findById(req.user.id);
-    const sameMovie = (item) => Number(item.tvdbId) === Number(tvdbId) && item.type === type;
+    const mediaType = type === "series" || type === "tv" ? "series" : "movie";
+    const sameMovie = (item) => Number(item.tvdbId) === Number(tvdbId) && (item.type === "series" || item.type === "tv" ? "series" : "movie") === mediaType;
+    if (user.watchCountsVersion !== 1) {
+      const existing = new Map();
+      for (const item of [...(user.watchedMovies || []), ...(user.recentlyViewed || [])]) {
+        const normalizedType = item.type === "series" || item.type === "tv" ? "series" : "movie";
+        existing.set(`${normalizedType}:${Number(item.tvdbId)}`, normalizedType);
+      }
+      user.moviesWatched = [...existing.values()].filter((itemType) => itemType === "movie").length;
+      user.seriesWatched = [...existing.values()].filter((itemType) => itemType === "series").length;
+      user.watchCountsVersion = 1;
+    }
     const alreadyWatched = user.watchedMovies.some(sameMovie) || user.recentlyViewed.some(sameMovie);
 
     if (toggle && alreadyWatched) {
       user.watchedMovies = user.watchedMovies.filter((item) => !sameMovie(item));
       user.recentlyViewed = user.recentlyViewed.filter((item) => !sameMovie(item));
-      user.moviesWatched = Math.max(0, (user.moviesWatched || 0) - 1);
+      const counter = mediaType === "series" ? "seriesWatched" : "moviesWatched";
+      user[counter] = Math.max(0, (user[counter] || 0) - 1);
       await recordActivity(user);
       return res.json({ message: "Removed from watched", title, watched: false });
     }
@@ -627,9 +639,10 @@ const setWatchedStatus = async (req, res, next) => {
       return res.json({ message: "Already watched", title, watched: true });
     }
 
-    user.watchedMovies.unshift({ tvdbId, title, type, image, watchedAt: new Date() });
+    user.watchedMovies.unshift({ tvdbId, title, type: mediaType, director, image, watchedAt: new Date() });
     user.watchedMovies = user.watchedMovies.slice(0, 500);
-    user.moviesWatched = (user.moviesWatched || 0) + 1;
+    const counter = mediaType === "series" ? "seriesWatched" : "moviesWatched";
+    user[counter] = (user[counter] || 0) + 1;
 
     await recordActivity(user);
     res.json({ message: "Marked watched", title, watched: true });
@@ -739,7 +752,7 @@ router.post("/activity", protect, (_req, res) => {
 });
 
 function userFieldsValid(tvdbId, title, type, res) {
-  if (!tvdbId || !title || !type) {
+  if (!tvdbId || !title || !["movie", "series", "tv"].includes(type)) {
     res.status(400).json({ message: "tvdbId, title, type required" });
     return false;
   }

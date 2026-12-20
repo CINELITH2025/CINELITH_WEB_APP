@@ -145,6 +145,7 @@ export const hydrateLibraryMovie = (item = {}) => {
       movieId: found.movieId,
       id: found.tvdbId || found.movieId,
       title: found.title || title,
+      director: found.director || item.director || "",
       image: resolvePosterUrl(found.poster) || item.image || "",
       poster: resolvePosterUrl(found.poster) || item.poster || item.image || "",
       year: found.year || item.year,

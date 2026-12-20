@@ -654,7 +654,12 @@ const Profile = () => {
 
               <div className="flex flex-col bg-white/5 p-4 rounded-xl border border-white/5">
                 <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">Total Movies Watched</span>
-                <span className="text-2xl font-black text-white">{user.watchedMovies?.length || 0}</span>
+                <span className="text-2xl font-black text-white">{user.moviesWatched || 0}</span>
+              </div>
+
+              <div className="flex flex-col bg-white/5 p-4 rounded-xl border border-white/5">
+                <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">Total Series Watched</span>
+                <span className="text-2xl font-black text-white">{user.seriesWatched || 0}</span>
               </div>
 
               <div className="flex flex-col bg-white/5 p-4 rounded-xl border border-white/5">

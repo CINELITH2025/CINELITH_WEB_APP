@@ -5,6 +5,7 @@ const movieSchema = new mongoose.Schema(
     tvdbId: { type: Number, required: true },
     title: { type: String, required: true },
     type: { type: String, enum: ["movie", "series"], required: true },
+    director: { type: String, default: "" },
     image: { type: String, default: "" }
   },
   { _id: false }
@@ -58,6 +59,7 @@ const watchedMovieSchema = new mongoose.Schema(
     tvdbId: Number,
     title: String,
     type: String,
+    director: { type: String, default: "" },
     image: { type: String, default: "" },
     watchedAt: { type: Date, default: Date.now }
   },
@@ -147,6 +149,8 @@ const userSchema = new mongoose.Schema(
     battlesPlayed: { type: Number, default: 0 },
     battlesWon: { type: Number, default: 0 },
     moviesWatched: { type: Number, default: 0 },
+    seriesWatched: { type: Number, default: 0 },
+    watchCountsVersion: { type: Number, default: 0 },
     hoursWatched: { type: Number, default: 0 },
 
     // Recommendation

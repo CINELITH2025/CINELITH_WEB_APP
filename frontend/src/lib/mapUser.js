@@ -6,7 +6,8 @@ export const toBackendMovie = (movie) => ({
   tvdbId: Number(movie.tvdbId || (!movie.movieId ? movie.id : 0)) || 0,
   title: movie.title || movie.name,
   type: toBackendMovieType(movie.type),
-  image: movie.image || movie.poster || ""
+  image: movie.image || movie.poster || "",
+  director: movie.director || ""
 });
 
 export const toBackendActor = (actor) => {
@@ -47,6 +48,20 @@ export const mapMovie = (movie = {}) => {
   };
 };
 
+export const getFavoriteDirector = (watchedMovies = []) => {
+  const counts = new Map();
+  for (const movie of watchedMovies) {
+    if (movie.type === "series" || movie.type === "tv") continue;
+    const directors = new Map(String(movie.director || "").split(",").map((name) => name.trim()).filter(Boolean).map((name) => [name.toLocaleLowerCase(), name]));
+    for (const [directorKey, directorName] of directors) {
+      const existing = counts.get(directorKey) || { name: directorName, count: 0 };
+      existing.count += 1;
+      counts.set(directorKey, existing);
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0] || null;
+};
+
 export const resolveAvatarUrl = (value) => {
   if (!value) return "/images/avatar-placeholder.svg";
   if (!value.startsWith("/api/")) return value;
@@ -61,7 +76,9 @@ export const mapUser = (raw) => {
   if (!raw) return null;
   const watchedMovies = [...(raw.watchedMovies || []), ...(raw.recentlyViewed || [])]
     .filter((movie, index, rows) => rows.findIndex((row) =>
-      Number(row.tvdbId) === Number(movie.tvdbId) && row.type === movie.type
+      Number(row.tvdbId) === Number(movie.tvdbId)
+        && (row.type === "series" || row.type === "tv" ? "series" : "movie")
+          === (movie.type === "series" || movie.type === "tv" ? "series" : "movie")
     ) === index);
 
   const friends = (raw.friends || []).map((friend) =>
@@ -96,6 +113,12 @@ export const mapUser = (raw) => {
     topMovies: (raw.topMovies || []).map(mapMovie),
     watchlist: (raw.watchlist || []).map(mapMovie),
     watchedMovies: watchedMovies.map(mapMovie),
+    moviesWatched: raw.watchCountsVersion === 1
+      ? Number(raw.moviesWatched) || 0
+      : watchedMovies.filter((movie) => movie.type !== "series" && movie.type !== "tv").length,
+    seriesWatched: raw.watchCountsVersion === 1
+      ? Number(raw.seriesWatched) || 0
+      : watchedMovies.filter((movie) => movie.type === "series" || movie.type === "tv").length,
     favoriteActors: (raw.topActors || []).map((actor) => actor.name || actor),
     favoriteGenres: raw.topGenres || [],
     topGenres: raw.topGenres || [],

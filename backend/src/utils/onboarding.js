@@ -8,6 +8,7 @@ export const normalizeMovies = (movies = []) =>
       tvdbId: Number(movie.tvdbId) || 0,
       title: String(movie.title).trim(),
       type: normalizeType(movie.type),
+      director: String(movie.director || "").trim(),
       image: String(movie.image || movie.poster || "")
     }));
 
