@@ -5,6 +5,12 @@ import { Search, Check, Bookmark } from 'lucide-react';
 import Logo from '../components/ui/Logo';
 import MoviePoster from '../components/ui/MoviePoster';
 
+const titleKey = (movie) => {
+  const type = movie?.type === "series" || movie?.type === "tv" ? "series" : "movie";
+  const id = Number(movie?.tvdbId) || Number(movie?.id) || Number(movie?.movieId);
+  return `${type}:${id || movie?.title || movie?.name || ""}`;
+};
+
 const ActorPhoto = ({ actor }) => {
   const [failed, setFailed] = useState(false);
   const initials = actor.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
@@ -86,7 +92,12 @@ const Onboarding = () => {
         setIsSavingOnboarding(true);
         setOnboardingSaveError("");
         try {
-          await saveOnboarding(favoriteMovies, watchlist, watchedMovies, favoriteActors, favoriteGenres);
+          const favoriteKeys = new Set(favoriteMovies.map(titleKey));
+          const assumedWatched = new Map(
+            [...favoriteMovies, ...watchedMovies].map((movie) => [titleKey(movie), movie])
+          );
+          const savedWatchlist = watchlist.filter((movie) => !favoriteKeys.has(titleKey(movie)));
+          await saveOnboarding(favoriteMovies, savedWatchlist, [...assumedWatched.values()], favoriteActors, favoriteGenres);
           navigate('/dashboard');
         } catch (err) {
           setOnboardingSaveError(err.response?.data?.message || err.message || "Could not save your onboarding choices. Please try again.");
@@ -113,7 +124,8 @@ const Onboarding = () => {
               limit: 28,
               offset: watchedBrowseOffset.current
             });
-            const pool = [...(data.movies || [])];
+            const favoriteKeys = new Set(favoriteMovies.map(titleKey));
+            const pool = (data.movies || []).filter((movie) => !favoriteKeys.has(titleKey(movie)));
             for (let i = pool.length - 1; i > 0; i -= 1) {
               const j = Math.floor(Math.random() * (i + 1));
               [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -122,7 +134,8 @@ const Onboarding = () => {
             return;
           }
           const movies = await searchRecommendMovies(searchQuery);
-          if (!cancelled) setCatalogMovies(movies);
+          const favoriteKeys = new Set(favoriteMovies.map(titleKey));
+          if (!cancelled) setCatalogMovies(movies.filter((movie) => !favoriteKeys.has(titleKey(movie))));
         } catch {
           if (!cancelled) setCatalogMovies([]);
         }
@@ -133,7 +146,7 @@ const Onboarding = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, searchRecommendMovies, fetchCatalog, currentStep]);
+  }, [searchQuery, searchRecommendMovies, fetchCatalog, currentStep, favoriteMovies]);
 
   useEffect(() => {
     if (currentStep !== 3) return;
@@ -175,14 +188,19 @@ const Onboarding = () => {
   const watchedCatalog = useMemo(() => {
     const seen = new Set();
     const merged = [];
-    [...favoriteMovies, ...catalogMovies].forEach((movie) => {
-      const key = String(movie?.id ?? movie?.tvdbId);
+    catalogMovies.forEach((movie) => {
+      const key = titleKey(movie);
       if (!key || seen.has(key)) return;
       seen.add(key);
       merged.push(movie);
     });
     return merged;
-  }, [favoriteMovies, catalogMovies]);
+  }, [catalogMovies]);
+
+  const assumedWatchedCount = useMemo(
+    () => new Set([...favoriteMovies, ...watchedMovies].map(titleKey)).size,
+    [favoriteMovies, watchedMovies]
+  );
 
   // Filter Catalog Actors
   const filteredActors = catalogActors;
@@ -435,7 +453,7 @@ const Onboarding = () => {
               </button>
 
               <div className="flex gap-4 text-xs font-semibold text-gray-400">
-                <span>Watched: <span className="text-white font-bold">{watchedMovies.length}</span></span>
+                <span>Watched: <span className="text-white font-bold">{assumedWatchedCount}</span></span>
                 <span>Watchlist: <span className="text-white font-bold">{watchlist.length}</span></span>
               </div>
 
