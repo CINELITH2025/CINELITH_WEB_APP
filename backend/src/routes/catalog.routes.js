@@ -16,7 +16,7 @@ import {
   getTvdbPersonDetails,
   tvdbMatchMovie,
   toClientTvdbMovie,
-  tvdbSearch,
+  tvdbSearchExpanded,
   dedupeTvdbHits,
   listTvdbMovies,
   tvdbSearchPeople,
@@ -24,6 +24,7 @@ import {
   localizeTvdbHits
 } from "../services/tvdb.service.js";
 import { attachScores, attachScoresMany } from "../services/rating.service.js";
+import { displaySearchTitle, rankSearchHits } from "../services/search-rank.service.js";
 import { applyStreak, refreshCinephileScore } from "../services/cinephile-score.service.js";
 
 const router = express.Router();
@@ -59,22 +60,22 @@ router.get("/filters", async (_req, res) => {
 router.get("/search", async (req, res) => {
   const query = String(req.query.q || "").trim();
   if (!query) return res.json({ titles: [], people: [] });
-  const normalize = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const terms = normalize(query).split(/\s+/).filter(Boolean);
-  const matchesQuery = (value) => {
-    const nameTerms = normalize(value).split(/\s+/).filter(Boolean);
-    return terms.length > 0 && terms.every((term) => nameTerms.includes(term));
-  };
   try {
-    const [hits, people] = await Promise.all([tvdbSearch(query), tvdbSearchPeople(query)]);
-    const titleHits = dedupeTvdbHits(hits.filter((hit) => ["movie", "series", "tv", "show"].includes(String(hit.type || "").toLowerCase())));
-    const localizedTitleHits = await localizeTvdbHits(titleHits, 12, true);
-    const titles = localizedTitleHits.filter((hit) => matchesQuery(hit.name || hit.title))
-      .map((hit) => ({
-        ...toClientTvdbMovie(hit, { type: ["series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) ? "series" : "movie" }),
-        type: ["series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) ? "series" : "movie"
-      }));
-    res.json({ titles, people: people.filter((person) => matchesQuery(person.name)) });
+    const [hits, people] = await Promise.all([tvdbSearchExpanded(query, { limit: 50 }), tvdbSearchPeople(query)]);
+    const rankedHits = rankSearchHits(
+      query,
+      dedupeTvdbHits(hits.filter((hit) => ["movie", "series", "tv", "show"].includes(String(hit.type || "").toLowerCase()))),
+      { minScore: 52, limit: 30 }
+    );
+    const localizedHits = await localizeTvdbHits(rankedHits, rankedHits.length, true);
+    const titles = localizedHits.map((hit) => {
+      const type = ["series", "tv", "show"].includes(String(hit.type || "").toLowerCase()) ? "series" : "movie";
+      return {
+        ...toClientTvdbMovie(hit, { type, title: displaySearchTitle(hit) }),
+        type
+      };
+    });
+    res.json({ titles, people: rankSearchHits(query, people, { minScore: 50, limit: 12 }) });
   } catch (err) {
     res.status(503).json({ message: err.message || "Catalog search unavailable" });
   }

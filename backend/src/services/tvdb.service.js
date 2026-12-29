@@ -1,4 +1,10 @@
 import axios from "axios";
+import {
+  displaySearchTitle,
+  expandSearchQueries,
+  matchesSearchQuery,
+  rankSearchHits
+} from "./search-rank.service.js";
 
 let token = null;
 const BASE = "https://api4.thetvdb.com/v4";
@@ -58,14 +64,38 @@ const tvdbGet = async (path, params = {}) => {
   }
 };
 
-export const tvdbSearch = async (query) => {
+export const tvdbSearch = async (query, { type, limit, year } = {}) => {
   try {
-    const res = await tvdbGet("/search", { query });
+    const params = { query };
+    if (type) params.type = type;
+    if (limit) params.limit = limit;
+    if (year) params.year = year;
+    const res = await tvdbGet("/search", params);
     return res?.data?.data || [];
   } catch (err) {
     console.error("TVDB SEARCH ERROR:", err.message);
     return [];
   }
+};
+
+const mergeTvdbHits = (batches = []) => {
+  const seen = new Set();
+  const merged = [];
+  for (const hits of batches) {
+    for (const hit of hits || []) {
+      const key = String(hit.tvdb_id || hit.id || hit.objectID || `${hit.type}:${hit.name}`);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(hit);
+    }
+  }
+  return merged;
+};
+
+export const tvdbSearchExpanded = async (query, options = {}) => {
+  const variants = expandSearchQueries(query);
+  const batches = await Promise.all(variants.map((variant) => tvdbSearch(variant, options)));
+  return mergeTvdbHits(batches);
 };
 
 export const tvdbSearchPeople = async (query) => {
@@ -75,13 +105,15 @@ export const tvdbSearchPeople = async (query) => {
   const cached = peopleSearchCache.get(cacheKey);
   if (cached && Date.now() - cached.at < PEOPLE_SEARCH_TTL) return cached.people;
   try {
-    const res = await tvdbGet("/search", { query: needle, type: "people", limit: 12 });
-    const people = (res?.data?.data || [])
+    const hits = await tvdbSearchExpanded(needle, { type: "people", limit: 20 });
+    const people = rankSearchHits(needle, hits, { minScore: 50, limit: 12 })
       .filter((person) => !person.type || ["person", "people"].includes(String(person.type).toLowerCase()))
       .map((person) => ({
         id: Number(person.tvdb_id || person.id) || null,
-        name: person.name || person.title || needle,
-        image: artworkUrl(person.image_url || person.image || person.thumbnail || "")
+        name: displaySearchTitle(person) || person.name || person.title || needle,
+        image: artworkUrl(person.image_url || person.image || person.thumbnail || ""),
+        aliases: person.aliases || [],
+        translations: person.translations || {}
       }))
       .filter((person) => person.name);
     if (peopleSearchCache.size >= 100) peopleSearchCache.delete(peopleSearchCache.keys().next().value);
@@ -170,7 +202,7 @@ export const toClientTvdbMovie = (hit = {}, extra = {}) => {
     .filter(Boolean);
   const image = artworkUrl(extra.image || hit.image_url || hit.image || hit.poster || hit.thumbnail);
   const year = String(extra.year || hit.year || (hit.first_air_time || "").slice(0, 4) || "");
-  const title = extra.title || hit.name || hit.title || "Untitled";
+  const title = extra.title || displaySearchTitle(hit);
   const overview = extra.overview || hit.overview || "";
   return {
     id: tvdbId,
@@ -400,26 +432,7 @@ const filterSearchHitsByGenre = async (hits, mediaType, genre) => {
   return matches.filter(Boolean);
 };
 
-const matchesSearchTerms = (title, query) => {
-  const normalize = (value) => String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-  const normalizedTitle = normalize(title);
-  const normalizedQuery = normalize(query);
-  if (!normalizedQuery) return true;
-  if (normalizedTitle.includes(normalizedQuery)) return true;
-
-  const ignored = new Set(["a", "an", "and", "for", "in", "of", "on", "or", "the", "to"]);
-  const queryTerms = normalizedQuery.split(/\s+/).filter((term) => term.length > 1 && !ignored.has(term));
-  if (!queryTerms.length) return normalizedTitle.includes(normalizedQuery);
-
-  const titleTerms = new Set(normalizedTitle.split(/\s+/));
-  const matches = queryTerms.filter((term) => titleTerms.has(term)).length;
-  return matches >= Math.max(1, Math.ceil(queryTerms.length * 0.6));
-};
+const matchesSearchTerms = (hit, query) => matchesSearchQuery(query, hit);
 
 export const dedupeTvdbHits = (hits = []) => {
   const seenIds = new Set();
@@ -456,20 +469,14 @@ export const listTvdbMovies = async ({
   const needle = String(q || "").trim();
 
   if (needle) {
-    const res = await tvdbGet("/search", {
-      query: needle,
+    const hitsRaw = await tvdbSearchExpanded(needle, {
       type: mediaType,
       limit: 50,
       ...(year ? { year: String(year) } : {})
     });
-    let rawHits = dedupeTvdbHits((res?.data?.data || []).filter((hit) =>
-      matchesSearchTerms(hit.name || hit.title, needle)
-    ));
-    if (!rawHits.length) {
-      const translated = await localizeTvdbHits(dedupeTvdbHits(res?.data?.data || []), 24, true);
-      rawHits = dedupeTvdbHits(translated.filter((hit) => matchesSearchTerms(hit.name || hit.title, needle)));
-    }
-    let hits = rawHits;
+    let hits = rankSearchHits(needle, dedupeTvdbHits(hitsRaw.filter((hit) =>
+      matchesSearchTerms(hit, needle)
+    )), { minScore: 52, limit: 50 });
     if (year) {
       hits = hits.filter((hit) => String(hit.year || (hit.first_air_time || "").slice(0, 4)) === String(year));
     }
